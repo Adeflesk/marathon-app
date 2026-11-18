@@ -92,18 +92,24 @@ BACKFILL_PER_SYNC = 4  # older runs re-derived from run_files per full Sync (~1 
 
 def _backfill(limit: int) -> None:
     """Re-derive the details of Garmin runs stored before splits carried cadence, from their stored FIT, newest
-    first, one at a time. Re-derived splits always have the key (None without cadence), so each run is done once."""
+    first, one at a time. Re-derived splits always have the key (None without cadence), so each run is done once. A
+    FIT that can't be read is recorded once and its splits kept, marked as having no cadence, so it isn't retried
+    every Sync nor holds up the older runs behind it."""
     with db.conn() as c:
         rows = c.execute("SELECT d.id, d.splits FROM run_details d JOIN run_files f ON f.id = d.id "
                          "JOIN activities a ON a.id = d.id ORDER BY a.date DESC, d.id DESC").fetchall()
-    todo = [r["id"] for r in rows if any("cadence" not in s for s in json.loads(r["splits"] or "[]"))][:limit]
-    for i in todo:
+    todo = [(r["id"], json.loads(r["splits"] or "[]")) for r in rows
+            if any("cadence" not in s for s in json.loads(r["splits"] or "[]"))][:limit]
+    for i, old in todo:
         with db.conn() as c:
             fit = c.execute("SELECT fit FROM run_files WHERE id=?", (i,)).fetchone()["fit"]
         try:
             d = fitfile.details_from_fit(fit)
         except Exception as exc:
             _failed(i, f"backfill {type(exc).__name__}: {exc}")
+            marked = [{"cadence": None, "stepLength": None, "contact": None, **s} for s in old]
+            with db.conn() as c:
+                c.execute("UPDATE run_details SET splits=? WHERE id=?", (json.dumps(marked), i))
             continue
         with db.conn() as c:
             c.execute("UPDATE run_details SET splits=?, laps=? WHERE id=?",

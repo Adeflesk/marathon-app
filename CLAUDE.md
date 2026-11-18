@@ -170,7 +170,9 @@ are persisted. Keep it that way: changing `settings.json` or the generator shoul
   fetched for runs with no `run_files` row). A FIT that fails is retried next sync, logged and counted in `meta`
   `garmin_fit_failures`. `run_steps` gets each run's `steps` from the search; `_steps()` fills `steps` (daily
   totals, 14-day chunks) during `sync_wellness`; full Sync re-derives up to `BACKFILL_PER_SYNC` (4) older runs'
-  details from `run_files` when their splits lack `cadence` (`QUICK` sets `backfill` 0). An `activities` row with no `run_source` entry came from Smashrun, the previous source
+  details from `run_files` when their splits lack `cadence` (`QUICK` sets `backfill` 0; a FIT it can't read is
+  counted once and its splits marked `cadence` None, so it isn't retried). Tested to settle: after a few syncs
+  (FIT files and resting HR are capped per sync), another sync changes nothing (`tests/test_sync_repeat.py`). An `activities` row with no `run_source` entry came from Smashrun, the previous source
   (removed).
 - `app/recovery.py` — pure HRV episode state, recomputed per request. Starts on 3 nights below the HRV band or a
   low 7-day average; the next judged run (HR at easy pace, drift) confirms it (advice) or not (note); firm after
