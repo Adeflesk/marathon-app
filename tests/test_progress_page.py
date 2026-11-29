@@ -112,3 +112,8 @@ def test_this_week_shows_verdict_and_link(client, monkeypatch):
     assert "Last week, week 1" in page and 'href="/progress#week-1"' in page
     assert "Too early to say: not enough weeks to compare yet." in page
     assert "Strength: 0 of 2 sessions" not in page  # the fact sentences stay on Progress
+
+
+def test_progress_says_when_this_week_has_too_few_easy_km(client, monkeypatch):
+    on(monkeypatch, date(2026, 10, 30))
+    assert "Week 2: 0 easy km near easy pace so far, not enough to count (it needs 3)." in client.get("/progress").text

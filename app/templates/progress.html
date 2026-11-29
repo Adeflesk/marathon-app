@@ -92,7 +92,7 @@
 
 <section aria-labelledby="fit-h" style="margin-top:28px">
   <h2 id="fit-h">Fitness</h2>
-  <p class="mute">Heart rate on easy runs at the same pace ({{ ref_pace|pace }}/km), week by week. Lower is fitter.</p>
+  <p class="mute">Heart rate on easy runs at the same pace ({{ ref_pace|pace }}/km), week by week. Lower is fitter. Long runs are left out: their later kilometres drift up at the same pace.</p>
   {% set pts = fitness|selectattr('hr')|list %}
   {% if pts|length >= 2 %}
   {% set lo = (pts|map(attribute='hr')|min) - 3 %}{% set hi = (pts|map(attribute='hr')|max) + 3 %}
@@ -108,6 +108,7 @@
   {% else %}
   <p class="mute small">Not enough easy runs near {{ ref_pace|pace }}/km yet. It needs two weeks with three or more such kilometres.</p>
   {% endif %}
+  {% if fitness_note %}<p class="mute small">{{ fitness_note }}</p>{% endif %}
 </section>
 
 {% if recovery_trend %}

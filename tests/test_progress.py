@@ -29,6 +29,21 @@ def test_fitness_uses_splits_near_easy_pace():
     assert trend == [{"week": 1, "hr": 150, "n": 3}]
 
 
+def test_long_runs_dont_count_towards_fitness():
+    # a long run's later km drift up at the same pace, so they'd read as lost fitness
+    long = run(1, "long", km=16, splits=[(1, 400, 140)] + [(1, 405, 165)] * 6)
+    trend = progress.fitness_trend([wk(1, [run(1, splits=EASY), long])], 405)
+    assert trend == [{"week": 1, "hr": 150, "n": 3}]
+
+
+def test_fitness_note_for_a_week_with_too_few_easy_km():
+    weeks = [wk(1, [run(1, splits=EASY)]), wk(2, [run(2, splits=EASY)]),
+             wk(3, [run(3, splits=EASY[:3])], past=False, current=True)]
+    assert progress.fitness_note(progress.fitness_trend(weeks, 405)) == (
+        "Week 3: 2 easy km near easy pace so far, not enough to count (it needs 3).")
+    assert progress.fitness_note(progress.fitness_trend(weeks[:2], 405)) is None
+
+
 def test_quality_days_and_short_splits_dont_count():
     quality = run(1, "fartlek", splits=EASY, steps=True)
     short = run(1, splits=[(1, 400, 140), (0.5, 405, 150), (0.5, 405, 150), (0.5, 405, 150)])

@@ -19,20 +19,30 @@ def _to_date(weeks: list[dict]) -> list[dict]:
 
 
 def fitness_trend(weeks: list[dict], ref_pace: float) -> list[dict]:
-    """Per week to now: median heart rate on easy and long runs' km splits near `ref_pace`. Lower is fitter.
+    """Per week to now: median heart rate on easy runs' km splits near `ref_pace`. Lower is fitter.
 
-    Each run's first km is left out (warming up), as are part-km splits and quality days."""
+    Each run's first km is left out (warming up), as are part-km splits, quality days and long runs (their later km
+    drift up at the same pace, which would read as lost fitness; drift has its own row)."""
     out = []
     for w in _to_date(weeks):
         hrs = []
         for wo in w["workouts"]:
-            if wo["type"] not in ("easy", "long") or "steps" in wo or not wo.get("review"):
+            if wo["type"] != "easy" or "steps" in wo or not wo.get("review"):
                 continue
             for sp in wo["review"]["splits"][1:]:
                 if sp["km"] >= 0.9 and sp["hr"] and abs(sp["pace"] - ref_pace) <= PACE_BAND:
                     hrs.append(sp["hr"])
         out.append({"week": w["week"], "hr": median(hrs) if len(hrs) >= MIN_SPLITS else None, "n": len(hrs)})
     return out
+
+
+def fitness_note(trend: list[dict]) -> str | None:
+    """A line for the latest week when it has too few easy km to give a figure, else None."""
+    if not trend or trend[-1]["hr"] is not None:
+        return None
+    last = trend[-1]
+    return (f"Week {last['week']}: {last['n']} easy km near easy pace so far, not enough to count "
+            f"(it needs {MIN_SPLITS}).")
 
 
 CADENCE_STEADY = 3  # steps/min: the last 4 weeks' median within this of the 4 before reads as steady
