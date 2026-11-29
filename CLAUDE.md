@@ -124,12 +124,12 @@ are persisted. Keep it that way: changing `settings.json` or the generator shoul
 - `app/pace_engine.py` — pace maths. `from_result()` turns a result into paces and a goal verdict: easy,
   long, threshold and interval from fitness; marathon stays the settings' goal pace unless within 10 s/km of
   threshold or the goal is >5% off; sub-threshold MP − 9, never quicker than threshold.
-- `app/progress.py` — pure, the Progress page: `fitness_trend` (median HR of easy/long km splits within ±15 s/km
+- `app/progress.py` — pure, the Progress page: `fitness_trend` (median HR of easy-run km splits within ±15 s/km
   of the *settings* easy pace, km 1 dropped, ≥3 splits a week), `long_runs` (drift colours), `plan_bars`,
   `verdict` (from `s["result"]`), `goal_options` (stretch = prediction × (1 − min(4%, 1% per 4 weeks left)),
   prediction, way back), `why_rows`, `ankle_table`, `summaries` (completed weeks; "Next week" = first rule
   that applies: ankle trigger, next week held, easy too quick, long-run drift, snacks < 4, strength missed,
-  test week), `cadence_trend`/`cadence_reading` (same split selection as `fitness_trend`; last 4 weeks' median
+  test week), `fitness_note` (the latest week too thin to count), `cadence_trend`/`cadence_reading` (easy and long runs' splits, otherwise as `fitness_trend`; last 4 weeks' median
   against the 4 before, ±3 steady), `steps_view(steps, checks, logs, t)` (on-feet = total − run steps; heavy =
   above the 80th percentile of the previous 28 days, ≥ 14 of them; `pattern` only with 2+ heavy days in 28 followed
   next day by `ankle.trouble_dates()`, episodes ≥ 3 days apart).

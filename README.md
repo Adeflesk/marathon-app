@@ -101,7 +101,8 @@ strengthen?** Each line has an arrow: ↑ improving, → holding, ↓ falling, o
 yet.
 
 **Running:**
-- **Fitness:** heart rate at easy pace against the 4 weeks before. 2 beats lower is ↑.
+- **Fitness:** heart rate at easy pace on easy runs (long runs drift, so they're left out) against the 4 weeks
+  before. 2 beats lower is ↑.
 - **Long run:** ↓ if heart rate drifted, ↑ if it was your longest yet and held steady.
 - **Plan done:** km done against planned. 95% or more is ↑, under 80% is ↓.
 - **Marathon pace:** only in weeks with marathon-pace work.
