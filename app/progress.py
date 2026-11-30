@@ -323,9 +323,11 @@ def _summary(w: dict, weeks: list[dict], s: dict, st: dict, results: list[dict])
             elif "steps" in wo:
                 sentences.append(f"{TYPE_NAMES.get(wo['type'], 'Session')}: {r['headline']}")
 
+    fuel = None  # the done long run with a fuelling note, so the summary can offer its tick after the week
     for wo in ran:
         if wo["type"] == "long" and wo.get("fuel"):
             sentences.append("Fuelled as planned." if wo.get("fuelled") else "No fuel logged on the long run.")
+            fuel = {"date": wo["date"], "fuelled": bool(wo.get("fuelled"))}
     sessions = [x for x in w.get("strength", []) if not x.get("skipped")]
     pains = [ex["log"]["ankle_pain"] for x in sessions for ex in x["exercises"]
              if ex.get("log") and ex["log"].get("ankle_pain") is not None]
@@ -373,7 +375,8 @@ def _summary(w: dict, weeks: list[dict], s: dict, st: dict, results: list[dict])
     ]
     focus = next((text for hit, text in rules if hit), "Keep doing what you're doing.")
     return {"week": w["week"], "start": w["start"], "end": w["start"] + timedelta(days=6),
-            "planned": w["target_km"], "done": w["actual_km"], "sentences": sentences, "next": focus}
+            "planned": w["target_km"], "done": w["actual_km"], "sentences": sentences, "next": focus,
+            "fuel": fuel}
 
 
 def summaries(weeks: list[dict], s: dict, st: dict, results: list[dict], t: date,

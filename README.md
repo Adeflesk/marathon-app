@@ -143,7 +143,8 @@ Long runs of 90 minutes or more (from week 5's 14 km) carry a fuel practice line
 minutes, then every 35, none in the last 10 minutes, with water. Finisher is the Barcelona course's own gel,
 so race day holds no surprises. Marathon-pace finishes add: take the gel before the marathon-pace part and
 keep taking them at goal pace. After the run, tap **Fuelled as planned** in the week list; the weekly summary
-and Progress count your practice.
+and Progress count your practice. Once the week is over, the same link is on the Last week card and in that week's
+summary on Progress, so a Sunday long run can still be ticked on Monday.
 
 From the first taper week, This week links the **Race day** page: your finish time at the marathon pace you
 train at (it follows your goal and latest result), the first 5 km 5 s/km easier and the rest a touch quicker,

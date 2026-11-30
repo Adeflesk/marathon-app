@@ -116,7 +116,7 @@ are persisted. Keep it that way: changing `settings.json` or the generator shoul
   `last_sync` nor `last_sync_try` in `meta` is under 15 minutes old (only with `GARMIN_API_KEY`; a quick sync,
   `garmin_sync.QUICK`: details for the newest 4 runs, wellness range endpoints from 27 days back (one call each; steps in 14-day chunks, so two),
   4 resting-HR days, 8 s timeout, while Sync fetches the rest).
-  Routes: `/`, `/plan`, `/progress`, `/race`, `/goal` (POST), `/fuel` (POST, toggles the tick on a done long run with a note), `/strength`, `/equipment` (GET/POST), `/workout/{date}.fit?n=`,
+  Routes: `/`, `/plan`, `/progress`, `/race`, `/goal` (POST), `/fuel` (POST, toggles the tick on a done long run with a note; also offered from each `progress.summaries()` entry's `fuel` on Progress (`back=progress` returns to `#week-N`) and the Last week card), `/strength`, `/equipment` (GET/POST), `/workout/{date}.fit?n=`,
   `/workouts/week/{n}.zip`, `/sync`, `/recovery` (POST: takes the offered `trim` or `easy`, never in race week), `/checkin`, `/strength/log` (POST), `/snack` (POST), `/ankle/check` (POST),
   `/ankle/tests` (POST), `/result` and `/result/delete` (POST), `/manifest.webmanifest` and the icons (from
   `app/static/`, outside the password so Android can install the app), `/move` (POST; warns via `/?confirm=…` on a clash), `/move/undo` (POST).
