@@ -233,6 +233,8 @@
   <p><strong>{{ ls.card.verdict.text }}</strong></p>
   <p class="mute">{{ ls.done|km }} of {{ ls.planned|km }} km. {{ ls.card.weakest|join(' ') }}</p>
   <p><strong>This week:</strong> {{ ls.next }}</p>
+  {% if ls.fuel and not ls.fuel.fuelled %}<form method="post" action="/fuel"><input type="hidden" name="date" value="{{ ls.fuel.date.isoformat() }}">
+    <span class="mute">No fuel logged on the {{ ls.fuel.date.strftime('%A') }} long run.</span> <button type="submit" class="linkish">Fuelled as planned</button></form>{% endif %}
   <p><a href="/progress#week-{{ ls.week }}">Last week's scorecard</a></p>
 </section>
 {% endif %}

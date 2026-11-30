@@ -461,16 +461,20 @@ def goal_change(goal: str = Form("")):
 
 
 @app.post("/fuel")
-def fuel_tick(day: str = Form("", alias="date")):
-    """Tick or untick "fuelled as planned" on a done long run that had a fuelling note."""
+def fuel_tick(day: str = Form("", alias="date"), back: str = Form("")):
+    """Tick or untick "fuelled as planned" on a done long run that had a fuelling note. `back=progress` comes
+    back to that week's summary on Progress, so a past week's run can be ticked where its summary is read."""
     d = _day(day)
     if d is None or d > today():
         return _back("week", "Not saved: that isn't a day with a long run done.")
     _, weeks = build_view()
-    if not any(wo["date"] == d and wo["fuel"] and wo["actual_km"] is not None and not wo.get("skipped")
-               for w in weeks for wo in w["workouts"]):
+    week = next((w["week"] for w in weeks for wo in w["workouts"]
+                 if wo["date"] == d and wo["fuel"] and wo["actual_km"] is not None and not wo.get("skipped")), None)
+    if week is None:
         return _back("week", "Not saved: that isn't a day with a long run done.")
     db.toggle_fuel(d.isoformat())
+    if back == "progress":
+        return RedirectResponse(f"/progress#week-{week}", status_code=303)
     return _back("week")
 
 

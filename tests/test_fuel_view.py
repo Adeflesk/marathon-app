@@ -111,3 +111,38 @@ def test_summary_and_progress_count(client, monkeypatch):
     client.post("/fuel", data={"date": "2026-11-22"})
     assert "Fuelled as planned." in week5()["sentences"]
     assert "Fuel practice: 1 of 1 long runs" in client.get("/progress").text
+
+
+# --- ticking after the week is over ---
+
+def test_summary_carries_the_long_run_to_tick(client, monkeypatch):
+    synced("2026-11-22", 14, 1)
+    on(monkeypatch, date(2026, 11, 23))
+    s, weeks = main.build_view()
+    x = next(x for x in progress.summaries(weeks, s, weeks[0]["ankle_state"], [], date(2026, 11, 23))
+             if x["week"] == 5)
+    assert x["fuel"] == {"date": date(2026, 11, 22), "fuelled": False}
+
+
+def test_progress_offers_the_tick_and_comes_back_to_the_week(client, monkeypatch):
+    synced("2026-11-22", 14, 1)
+    on(monkeypatch, date(2026, 11, 24))
+    page = client.get("/progress").text
+    assert 'name="back" value="progress"' in page and "Fuelled as planned" in page
+    r = client.post("/fuel", data={"date": "2026-11-22", "back": "progress"}, follow_redirects=False)
+    assert r.status_code == 303 and r.headers["location"] == "/progress#week-5"
+    assert fuelled(date(2026, 11, 22)) == [True]
+    assert "Fuelled ✓ (undo)" in client.get("/progress").text
+
+
+def test_last_week_card_offers_the_tick(client, monkeypatch):
+    synced("2026-11-22", 14, 1)
+    on(monkeypatch, date(2026, 11, 24))
+    page = client.get("/").text
+    card = page[page.index('id="last-week-h"'):]
+    card = card[:card.index("</section>")]
+    assert 'value="2026-11-22"' in card and "Fuelled as planned" in card
+    client.post("/fuel", data={"date": "2026-11-22"})
+    page = client.get("/").text
+    card = page[page.index('id="last-week-h"'):]
+    assert "Fuelled as planned" not in card[:card.index("</section>")]

@@ -41,6 +41,8 @@
   .score li.down span.arrow { color: var(--warn); }
   .score li.none span.arrow { color: var(--mute); }
   .score-group { margin: 10px 0 0; font-weight: 600; }
+  .linkish { font: inherit; color: var(--ink); background: none; border: 0; padding: 10px 0; margin: 0;
+             text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
 </style>
 {% endblock %}
 {% block body %}
@@ -274,6 +276,8 @@
     <p class="score-group">Weakest</p>
     <p>{{ c.weakest|join(' ') }}</p>
     <p class="mute">{{ x.sentences|join(' ') }}</p>
+    {% if x.fuel %}<form method="post" action="/fuel"><input type="hidden" name="date" value="{{ x.fuel.date.isoformat() }}"><input type="hidden" name="back" value="progress">
+      <button type="submit" class="linkish">{{ 'Fuelled ✓ (undo)' if x.fuel.fuelled else 'Fuelled as planned' }}</button></form>{% endif %}
     <p><strong>Next week:</strong> {{ x.next }}</p>
   </details>
   {% else %}
