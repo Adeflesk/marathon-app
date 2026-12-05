@@ -195,6 +195,9 @@ how the goal looks: on track, within reach (up to 5% off) or ambitious. Marathon
 unless that's within 10 s/km of your threshold pace (then it sits 10 s slower than threshold for now, so
 marathon-pace work doesn't turn into threshold work), or the goal is out of reach (then it's your predicted
 pace). A parkrun or a solo 5 km in the week 7 cutback is ideal. Delete a mis-entered result to go back.
+Long runs sit at 1.08 × the marathon pace the result predicts (`long_vs_mp`; the usual rule of thumb is 1.14,
+which proved too slow for you: your November long runs held a steady heart rate at 6:12–6:35/km), and never
+within 10 s/km of the marathon pace you train at. Keep the heart rate in the low 140s and the drift low.
 To try numbers without saving them: `python -m app.pace_engine 10 52:30`.
 
 ## Strength & Ankle

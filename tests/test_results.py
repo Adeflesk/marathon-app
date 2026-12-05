@@ -75,3 +75,24 @@ def test_bad_results_are_refused_and_can_be_deleted(client, monkeypatch, setting
     client.post("/result", data={"date": "2026-11-01", "km": "10", "time": "53:00"})
     client.post("/result/delete", data={"date": "2026-11-01"})
     assert db.results() == [] and main.build_view()[0]["paces"] == settings["paces"]
+
+
+def test_long_run_pace_follows_the_setting(settings):
+    """The parkrun of Dec 2026 (about 26:50 for 5 km): fitness MP 6:13, long runs at 1.08 x that, not 1.14."""
+    assert settings["long_vs_mp"] == 1.08
+    r = from_result(settings["paces"], parse_time("4:13:00"), 5, parse_time("26:50"), settings["long_vs_mp"])
+    assert fmt_pace(r["paces"]["long"]) == "6:43"
+    assert fmt_pace(from_result(settings["paces"], parse_time("4:13:00"), 5, parse_time("26:50"))["paces"]["long"]) == "7:06"
+
+
+def test_long_run_never_quicker_than_marathon_pace_plus_the_gap(settings):
+    """A result far quicker than an easy goal: the goal sets MP, and the long run still sits below it."""
+    p = from_result(settings["paces"], parse_time("5:30:00"), 5, parse_time("22:00"), 1.08)["paces"]
+    assert p["long"] >= p["marathon"] + 10 and p["long"] < p["easy"]
+
+
+def test_build_view_uses_the_long_run_setting(client, monkeypatch):
+    monkeypatch.setattr(main, "today", lambda: MON_W3)
+    client.post("/result", data={"date": "2026-11-01", "km": "5", "time": "26:50"})
+    s, _ = main.build_view()
+    assert fmt_pace(s["paces"]["long"]) == "6:43"

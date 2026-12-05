@@ -12,7 +12,7 @@ from math import gcd
 
 from . import ankle, db, fuel, garmin_api, moves, progress, progression, recovery, review, strength
 from .config import load_settings, race_date
-from .pace_engine import MP_GAP, from_result, parse_time
+from .pace_engine import LONG_VS_MP, MP_GAP, from_result, parse_time
 from .plan import DAYS, EASY_NOTE, _half, feedback_factor, generate, volume_caps
 from .sessions import drop_rep, scale_session
 
@@ -107,7 +107,8 @@ def apply_result(s: dict, t: date, results: list[dict]) -> None:
     """The latest race or time trial on or before `t` sets the paces, with a read of the goal."""
     latest = next((r for r in reversed(results) if r["date"] <= t.isoformat()), None)
     if latest:
-        read = from_result(s["paces"], parse_time(s["goal_time"]), latest["km"], latest["seconds"])
+        read = from_result(s["paces"], parse_time(s["goal_time"]), latest["km"], latest["seconds"],
+                           s.get("long_vs_mp", LONG_VS_MP))
         s["paces"] = read["paces"]
         s["result"] = {**latest, **read}
 
