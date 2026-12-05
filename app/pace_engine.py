@@ -33,7 +33,10 @@ def riegel(time_s: float, dist_km: float, target_km: float = 42.195, exponent: f
     return time_s * (target_km / dist_km) ** exponent
 
 
-def paces_from_race(time_s: float, dist_km: float) -> dict:
+LONG_VS_MP = 1.14  # long runs this much slower than fitness MP, unless settings' long_vs_mp says otherwise
+
+
+def paces_from_race(time_s: float, dist_km: float, long_vs_mp: float = LONG_VS_MP) -> dict:
     """Rough training paces (sec/km) from a recent race or hard effort.
 
     The multipliers are rules of thumb, not gospel. Marathon pace comes from a
@@ -44,7 +47,7 @@ def paces_from_race(time_s: float, dist_km: float) -> dict:
     return {
         "marathon": round(mp),
         "tempo": round(mp * 0.95),
-        "long": round(mp * 1.14),
+        "long": round(mp * long_vs_mp),
         "easy": round(mp * 1.19),
     }
 
@@ -53,16 +56,17 @@ GOAL_SLACK = 1.05  # a prediction up to 5% slower than the goal still counts as 
 MP_GAP = 10  # marathon pace at least this many s/km slower than threshold, or MP work is threshold work
 
 
-def from_result(paces: dict, goal_s: float, km: float, seconds: float) -> dict:
+def from_result(paces: dict, goal_s: float, km: float, seconds: float, long_vs_mp: float = LONG_VS_MP) -> dict:
     """Paces from a race or time trial, and an honest read of the goal.
 
-    Easy, long and threshold come from paces_from_race; interval is the result's predicted 5 km pace.
+    Easy, long (`long_vs_mp` x fitness MP, never within MP_GAP of marathon pace) and threshold come from
+    paces_from_race; interval is the result's predicted 5 km pace.
     Marathon pace ("mp_source"): the goal pace, unless that's within MP_GAP of today's threshold pace
     ("threshold": MP_GAP slower than threshold for now), or the goal is out of reach ("result": the predicted
     pace). Sub-threshold sits MP - 9 s, never quicker than threshold.
     """
     predicted = riegel(seconds, km) * 1.02
-    fit = paces_from_race(seconds, km)
+    fit = paces_from_race(seconds, km, long_vs_mp)
     out = {**paces, "easy": fit["easy"], "long": fit["long"], "tempo": fit["tempo"],
            "interval": round(riegel(seconds, km, 5) / 5)}
     ratio = predicted / goal_s
@@ -75,6 +79,7 @@ def from_result(paces: dict, goal_s: float, km: float, seconds: float) -> dict:
     else:
         out["marathon"], source = goal_mp, "goal"
     out["subthreshold"] = max(out["marathon"] - 9, out["tempo"])
+    out["long"] = max(out["long"], out["marathon"] + MP_GAP)  # a long run never at marathon pace
     return {"paces": out, "predicted": predicted, "verdict": verdict, "mp_source": source}
 
 

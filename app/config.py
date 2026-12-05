@@ -26,6 +26,9 @@ DEFAULTS = {
     "race_name": "Barcelona Marathon",
     "race_date": "2027-03-14",
     "goal_time": "3:59:00",
+    # Long runs this much slower than the marathon pace a result predicts (the rule of thumb is 1.14). 1.08 from
+    # Nov 2026's long runs: 10-14 km at 6:12-6:35/km with heart rate steady (drift <= 4%).
+    "long_vs_mp": 1.08,
     # Fixed so the plan doesn't slide forward each day. Must be a Monday.
     "plan_start": "2026-10-19",
     # seconds per km. Easy is from the 16 Oct run (about 6:45/km). Update after a time trial.

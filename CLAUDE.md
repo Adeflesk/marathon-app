@@ -122,7 +122,7 @@ are persisted. Keep it that way: changing `settings.json` or the generator shoul
   `app/static/`, outside the password so Android can install the app), `/move` (POST; warns via `/?confirm=…` on a clash), `/move/undo` (POST).
   POSTs redirect with a 303 to their anchor.
 - `app/pace_engine.py` — pace maths. `from_result()` turns a result into paces and a goal verdict: easy,
-  long, threshold and interval from fitness; marathon stays the settings' goal pace unless within 10 s/km of
+  long (`long_vs_mp` × fitness MP, setting 1.08, rule of thumb `LONG_VS_MP` 1.14; never within `MP_GAP` of MP), threshold and interval from fitness; marathon stays the settings' goal pace unless within 10 s/km of
   threshold or the goal is >5% off; sub-threshold MP − 9, never quicker than threshold.
 - `app/progress.py` — pure, the Progress page: `fitness_trend` (median HR of easy-run km splits within ±15 s/km
   of the *settings* easy pace, km 1 dropped, ≥3 splits a week), `long_runs` (drift colours), `plan_bars`,
