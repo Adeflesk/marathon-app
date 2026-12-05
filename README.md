@@ -33,6 +33,12 @@ days before it runs out. When sync says the key was rejected, make a new one the
 Runs, their km splits and laps, and your nightly HRV, resting heart rate and sleep all come from Garmin
 Connect. Runs you had synced from Smashrun before stay; a Garmin run replaces the matching old one.
 
+**Smashrun as a fallback.** If Garmin sync fails (its servers sometimes refuse the app), Sync can fetch your runs
+from Smashrun instead. Generate a token in Smashrun's API Explorer (client id `client`; it lasts about 60 days)
+and set `SMASHRUN_TOKEN` in `.env`, and on Fly with `fly secrets set SMASHRUN_TOKEN=...`. The message then
+reads "Garmin failed (...), so N runs came from Smashrun". Those runs get km splits and laps but no cadence, and
+HRV and sleep wait until Garmin works again; then Garmin's copy of each run replaces Smashrun's.
+
 ## Recovery
 
 The Recovery panel on This week and the charts on Progress read your HRV against your normal range (the band

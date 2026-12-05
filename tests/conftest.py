@@ -23,6 +23,7 @@ def no_garmin(monkeypatch):
     """No test reaches the real Garmin: no key from .env, and any client fails (tests that sync fake it)."""
     monkeypatch.delenv("GARMIN_API_KEY", raising=False)
     monkeypatch.delenv("GARMIN_API_KEY_EXPIRES", raising=False)
+    monkeypatch.delenv("SMASHRUN_TOKEN", raising=False)  # the fallback: tests that use it fake it
 
     def offline(*args, **kwargs):
         raise RuntimeError("no network in tests")
