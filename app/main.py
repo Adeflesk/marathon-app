@@ -11,7 +11,7 @@ from fastapi.responses import FileResponse, JSONResponse, RedirectResponse, Resp
 from fastapi.templating import Jinja2Templates
 from starlette.background import BackgroundTask
 
-from . import ankle, db, fuel, garmin, garmin_api, garmin_sync, moves, progress, scorecard, strength, view
+from . import ankle, db, fuel, garmin, garmin_api, garmin_sync, moves, progress, scorecard, smashrun, strength, view
 from .config import load_settings, race_date
 from .pace_engine import fmt_pace, fmt_time, pace_per_mi, parse_time
 from .plan import generate
@@ -156,7 +156,7 @@ def view_with_sync():
     row = next((w for w in db.wellness() if w["date"] == t.isoformat()), None)
     # last night's HRV can land after resting HR, so the morning keeps asking; after midday only a run triggers
     no_wellness = now().hour < WELLNESS_UNTIL and (row is None or row.get("hrv_night") is None)
-    if (missing or no_wellness) and os.environ.get("GARMIN_API_KEY") and _sync_due():
+    if (missing or no_wellness) and (os.environ.get("GARMIN_API_KEY") or os.environ.get("SMASHRUN_TOKEN")) and _sync_due():
         db.set_meta("last_sync_try", datetime.now().isoformat(timespec="seconds"))
         msg = run_sync(quick=True)
         error = msg if msg.startswith("Sync failed") else None
@@ -323,9 +323,18 @@ def run_sync(quick: bool = False) -> str:
         n = garmin_sync.sync(since, **(garmin_sync.QUICK if quick else {}))
         return f"Synced {n} runs from Garmin."
     except garmin_api.SyncError as e:
-        return f"Sync failed: {e}"
+        why = str(e)
     except Exception as e:  # network errors etc.
-        return f"Sync failed: {type(e).__name__}: {e}"
+        why = f"{type(e).__name__}: {e}"
+    if not os.environ.get("SMASHRUN_TOKEN"):
+        return f"Sync failed: {why}"
+    short = why.split(": ")[0].rstrip(":")  # Garmin's reason without the response body
+    try:  # the fallback: runs from Smashrun, which Garmin's runs replace once it works again
+        n = smashrun.sync(since, **(smashrun.QUICK if quick else {}))
+    except Exception as e:
+        return f"Sync failed: {short}. Smashrun too: {e}"
+    return (f"Garmin failed ({short}), so {n} run{'' if n == 1 else 's'} came from Smashrun. "
+            "HRV, sleep and run cadence wait for Garmin.")
 
 
 @app.post("/sync")

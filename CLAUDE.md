@@ -25,7 +25,7 @@ Deployed to Fly.io (`fly.toml`, `Dockerfile`): `fly deploy`. SQLite and `equipme
 (middleware in `main.py`); leave it unset locally. A second middleware refuses POSTs whose `Origin` is another site. `TZ=Europe/Dublin` so `date.today()` matches the user.
 
 Tests: `pip install -r requirements-dev.txt && pytest` (tests use defaults only and a temp DB, and never reach
-Garmin: `tests/conftest.py` clears `GARMIN_API_KEY` and blocks its HTTP client). There's no linter or build step. To check plan output quickly without the server:
+Garmin: `tests/conftest.py` clears `GARMIN_API_KEY` and `SMASHRUN_TOKEN` and blocks the HTTP client). There's no linter or build step. To check plan output quickly without the server:
 
 ```bash
 python -c "from datetime import date; from app.config import load_settings; from app.plan import generate; [print(w['week'], w['phase'], w['target_km']) for w in generate(load_settings(), date.today())]"
@@ -172,8 +172,10 @@ are persisted. Keep it that way: changing `settings.json` or the generator shoul
   totals, 14-day chunks) during `sync_wellness`; full Sync re-derives up to `BACKFILL_PER_SYNC` (4) older runs'
   details from `run_files` when their splits lack `cadence` (`QUICK` sets `backfill` 0; a FIT it can't read is
   counted once and its splits marked `cadence` None, so it isn't retried). Tested to settle: after a few syncs
-  (FIT files and resting HR are capped per sync), another sync changes nothing (`tests/test_sync_repeat.py`). An `activities` row with no `run_source` entry came from Smashrun, the previous source
-  (removed).
+  (FIT files and resting HR are capped per sync), another sync changes nothing (`tests/test_sync_repeat.py`). An `activities` row with no `run_source` entry came from Smashrun.
+- `app/smashrun.py` — the fallback when a Garmin sync fails (`main.run_sync`, only with `SMASHRUN_TOKEN`): runs,
+  km splits and laps from Smashrun, skipping any run Garmin already holds (same day, `garmin_sync._close`); no
+  wellness. Garmin's runs replace its rows later (`_replace_smashrun`). Sets `last_sync`.
 - `app/recovery.py` — pure HRV episode state, recomputed per request. Starts on 3 nights below the HRV band or a
   low 7-day average; the next judged run (HR at easy pace, drift) confirms it (advice) or not (note); firm after
   3 more nights or 2 more runs; clears on 2 nights in band. `offer` says which button (`trim`, then `easy`) the
