@@ -123,7 +123,9 @@ are persisted. Keep it that way: changing `settings.json` or the generator shoul
   POSTs redirect with a 303 to their anchor.
 - `app/pace_engine.py` — pace maths. `from_result()` turns a result into paces and a goal verdict: easy,
   long (`long_vs_mp` × fitness MP, setting 1.08, rule of thumb `LONG_VS_MP` 1.14; never within `MP_GAP` of MP), threshold and interval from fitness; marathon stays the settings' goal pace unless within 10 s/km of
-  threshold or the goal is >5% off; sub-threshold MP − 9, never quicker than threshold.
+  threshold or the goal is >5% off; sub-threshold MP − 9, never quicker than threshold. `goal_mp` and `unlock`
+  (the slowest time over the same distance that would train at goal pace, by bisection; None when it already does)
+  feed the line under Your paces.
 - `app/progress.py` — pure, the Progress page: `fitness_trend` (median HR of easy-run km splits within ±15 s/km
   of the *settings* easy pace, km 1 dropped, ≥3 splits a week), `long_runs` (drift colours), `plan_bars`,
   `verdict` (from `s["result"]`), `goal_options` (stretch = prediction × (1 − min(4%, 1% per 4 weeks left)),
@@ -154,7 +156,8 @@ are persisted. Keep it that way: changing `settings.json` or the generator shoul
   step inside their planned km; race day doesn't.
 - `app/garmin_api.py` — Garmin Personal API client. `GARMIN_API_KEY` is exchanged for an access token (~24 h, no
   refresh token) cached in `meta` and re-fetched when under an hour is left; one retry on a 401; failures are
-  `SyncError` messages on the dashboard. `GARMIN_API_KEY_EXPIRES` (YYYY-MM-DD) gives `key_expiry()`; the
+  `SyncError` messages on the dashboard; `check(r)` raises `GarminDown` (a `SyncError`, no response body) for any
+  5xx, which `main.run_sync` words as Garmin's side. `GARMIN_API_KEY_EXPIRES` (YYYY-MM-DD) gives `key_expiry()`; the
   dashboard warns from 7 days before. The `probe` CLI saves raw responses for field checking.
 - `app/fitfile.py` — pure: an activity FIT ZIP (`details`) or bare FIT (`details_from_fit`) to the cumulative km
   splits and laps `review.py` reads; splits also carry `cadence` (steps/min = 2 × (cadence + fractional)),

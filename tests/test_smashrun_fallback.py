@@ -47,7 +47,7 @@ def fake_smashrun(monkeypatch):
 
 def garmin_down(monkeypatch, why="Garmin token exchange returned 500: "):
     def fail(*a, **kw):
-        raise garmin_api.SyncError(why)
+        raise garmin_api.SyncError(why) if why is not None else garmin_api.GarminDown(500)
     monkeypatch.setattr(garmin_sync, "sync", fail)
 
 
@@ -102,3 +102,30 @@ def test_no_smashrun_token_keeps_the_garmin_message(monkeypatch):
 def test_a_long_garmin_error_is_cut_to_its_reason(fake_smashrun, monkeypatch):
     garmin_down(monkeypatch, "Garmin returned 503: <html><body>Service Unavailable</body></html>")
     assert main.run_sync().startswith("Garmin failed (Garmin returned 503), so 2 runs came from Smashrun.")
+
+
+def _garmin(status, body="<html>Internal Server Error</html>"):
+    return REAL_CLIENT(transport=httpx.MockTransport(lambda req: httpx.Response(status, text=body)))
+
+
+def test_a_garmin_5xx_says_garmin_is_down_without_the_body():
+    with pytest.raises(garmin_api.GarminDown) as e:
+        garmin_api._exchange(_garmin(500, ""), "key")
+    assert str(e.value) == "Garmin's servers are down (500)"
+    with pytest.raises(garmin_api.GarminDown):
+        garmin_sync._json(_garmin(503).get("https://example.test/x"))
+    with pytest.raises(garmin_api.SyncError) as e:  # a 4xx is still Garmin's own answer
+        garmin_sync._json(_garmin(404, "no such thing").get("https://example.test/x"))
+    assert not isinstance(e.value, garmin_api.GarminDown) and "404: no such thing" in str(e.value)
+
+
+def test_garmin_down_message_without_smashrun(monkeypatch):
+    monkeypatch.delenv("SMASHRUN_TOKEN", raising=False)
+    garmin_down(monkeypatch, None)
+    assert main.run_sync() == "Sync failed: Garmin's servers are down (500). It's on their side; try Sync again later."
+
+
+def test_garmin_down_message_with_smashrun(fake_smashrun, monkeypatch):
+    garmin_down(monkeypatch, None)
+    assert main.run_sync() == ("Garmin's servers are down (500), so 2 runs came from Smashrun. "
+                               "HRV, sleep and run cadence wait for Garmin.")

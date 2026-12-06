@@ -29,6 +29,21 @@ class SyncError(Exception):
     pass
 
 
+class GarminDown(SyncError):
+    """A 5xx from Garmin: their side is failing, so the message leaves out their (often empty or HTML) body."""
+
+    def __init__(self, status: int):
+        super().__init__(f"Garmin's servers are down ({status})")
+
+
+def check(r, what: str = "Garmin returned"):
+    """Raise for an error response: GarminDown for a 5xx, otherwise SyncError with the start of Garmin's answer."""
+    if r.status_code >= 500:
+        raise GarminDown(r.status_code)
+    if r.status_code >= 400:
+        raise SyncError(f"{what} {r.status_code}: {r.text[:200]}")
+
+
 def key_expiry() -> date | None:
     """When the API key runs out, from GARMIN_API_KEY_EXPIRES (YYYY-MM-DD), or None if unset or unreadable."""
     try:
@@ -52,8 +67,7 @@ def _exchange(client: httpx.Client, key: str) -> str:
         raise SyncError(f"Garmin rejected GARMIN_API_KEY ({r.status_code}). It may have expired or been revoked: "
                         "create a new key at connect.garmin.com/app/settings/personalApiToken and update "
                         ".env (GARMIN_API_KEY and GARMIN_API_KEY_EXPIRES).")
-    if r.status_code >= 400:
-        raise SyncError(f"Garmin token exchange returned {r.status_code}: {r.text[:200]}")
+    check(r, "Garmin token exchange returned")
     try:
         body = r.json()
     except ValueError:
