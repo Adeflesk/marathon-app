@@ -380,6 +380,7 @@
     {% else %}Ambitious: your {{ dist }} predicts {{ r.predicted|hms }} against the {{ goal }} goal.{% endif %}
     {% if r.mp_source == 'threshold' %}For now marathon-pace work uses {{ paces.marathon|pace }}/km: goal pace is too close to your threshold pace ({{ paces.tempo|pace }}/km) to be marathon effort yet. It moves to goal pace as faster results come in.
     {% elif r.mp_source == 'result' %}Marathon-pace work uses {{ paces.marathon|pace }}/km, your predicted pace, until a faster result comes in.{% endif %}
+    {% if r.unlock %}A {{ dist }} in {{ r.unlock|clock }} or quicker moves it to goal pace ({{ r.goal_mp|pace }}/km).{% endif %}
   </p>
   {% endif %}
   <table class="paces" style="margin-top:12px">

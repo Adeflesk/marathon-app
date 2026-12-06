@@ -63,7 +63,8 @@ def from_result(paces: dict, goal_s: float, km: float, seconds: float, long_vs_m
     paces_from_race; interval is the result's predicted 5 km pace.
     Marathon pace ("mp_source"): the goal pace, unless that's within MP_GAP of today's threshold pace
     ("threshold": MP_GAP slower than threshold for now), or the goal is out of reach ("result": the predicted
-    pace). Sub-threshold sits MP - 9 s, never quicker than threshold.
+    pace). Sub-threshold sits MP - 9 s, never quicker than threshold. `goal_mp` is the goal's pace and `unlock`
+    the slowest time over the same distance that would train at it (None when it already does).
     """
     predicted = riegel(seconds, km) * 1.02
     fit = paces_from_race(seconds, km, long_vs_mp)
@@ -80,7 +81,15 @@ def from_result(paces: dict, goal_s: float, km: float, seconds: float, long_vs_m
         out["marathon"], source = goal_mp, "goal"
     out["subthreshold"] = max(out["marathon"] - 9, out["tempo"])
     out["long"] = max(out["long"], out["marathon"] + MP_GAP)  # a long run never at marathon pace
-    return {"paces": out, "predicted": predicted, "verdict": verdict, "mp_source": source}
+    unlock = None
+    if source != "goal":  # quicker results only ever move MP towards the goal, so search for the boundary
+        lo, hi = 1, int(seconds)  # lo: quick enough to be at goal pace, hi: not
+        while hi - lo > 1:
+            mid = (lo + hi) // 2
+            lo, hi = (mid, hi) if from_result(paces, goal_s, km, mid, long_vs_mp)["mp_source"] == "goal" else (lo, mid)
+        unlock = lo
+    return {"paces": out, "predicted": predicted, "verdict": verdict, "mp_source": source,
+            "goal_mp": goal_mp, "unlock": unlock}
 
 
 if __name__ == "__main__":

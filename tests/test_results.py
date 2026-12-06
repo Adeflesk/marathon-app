@@ -96,3 +96,22 @@ def test_build_view_uses_the_long_run_setting(client, monkeypatch):
     client.post("/result", data={"date": "2026-11-01", "km": "5", "time": "26:50"})
     s, _ = main.build_view()
     assert fmt_pace(s["paces"]["long"]) == "6:43"
+
+
+def test_a_threshold_hold_names_the_result_that_lifts_it(settings):
+    """26:50 for 5 km with a 4:13 goal: MP held at threshold + 10; `unlock` is the slowest 5 km that gives goal pace."""
+    goal = parse_time("4:13:00")
+    r = from_result(settings["paces"], goal, 5, parse_time("26:50"))
+    assert r["mp_source"] == "threshold" and r["goal_mp"] == settings["paces"]["marathon"]
+    assert from_result(settings["paces"], goal, 5, r["unlock"])["mp_source"] == "goal"
+    assert from_result(settings["paces"], goal, 5, r["unlock"] + 1)["mp_source"] != "goal"
+    assert from_result(settings["paces"], GOAL, 10, parse_time("48:00"))["unlock"] is None  # already at goal pace
+
+
+def test_the_page_says_what_result_lifts_marathon_pace(client, monkeypatch):
+    monkeypatch.setattr(main, "today", lambda: MON_W3)
+    client.post("/result", data={"date": "2026-11-01", "km": "5", "time": "25:30"})
+    s, _ = main.build_view()
+    r = s["result"]
+    page = client.get("/").text
+    assert f"A 5 km in {r['unlock'] // 60}:{r['unlock'] % 60:02d} or quicker moves it to goal pace" in page

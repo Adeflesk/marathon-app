@@ -323,18 +323,18 @@ def run_sync(quick: bool = False) -> str:
         n = garmin_sync.sync(since, **(garmin_sync.QUICK if quick else {}))
         return f"Synced {n} runs from Garmin."
     except garmin_api.SyncError as e:
-        why = str(e)
+        why, down = str(e), isinstance(e, garmin_api.GarminDown)  # down: a 5xx, nothing to fix at this end
     except Exception as e:  # network errors etc.
-        why = f"{type(e).__name__}: {e}"
+        why, down = f"{type(e).__name__}: {e}", False
     if not os.environ.get("SMASHRUN_TOKEN"):
-        return f"Sync failed: {why}"
+        return f"Sync failed: {why}. It's on their side; try Sync again later." if down else f"Sync failed: {why}"
     short = why.split(": ")[0].rstrip(":")  # Garmin's reason without the response body
     try:  # the fallback: runs from Smashrun, which Garmin's runs replace once it works again
         n = smashrun.sync(since, **(smashrun.QUICK if quick else {}))
     except Exception as e:
         return f"Sync failed: {short}. Smashrun too: {e}"
-    return (f"Garmin failed ({short}), so {n} run{'' if n == 1 else 's'} came from Smashrun. "
-            "HRV, sleep and run cadence wait for Garmin.")
+    return (f"{short if down else f'Garmin failed ({short})'}, so {n} run{'' if n == 1 else 's'} came from "
+            "Smashrun. HRV, sleep and run cadence wait for Garmin.")
 
 
 @app.post("/sync")

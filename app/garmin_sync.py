@@ -122,8 +122,7 @@ def sync_runs(client, since, max_details: int = MAX_DETAILS_PER_SYNC) -> int:
     runs: list[tuple[str, int]] = []
     for page in range(MAX_PAGES):
         r = garmin_api.get(client, SEARCH, {"start": page * PAGE, "limit": PAGE, "startDate": since.isoformat()})
-        if r.status_code >= 400:
-            raise garmin_api.SyncError(f"Garmin returned {r.status_code}: {r.text[:200]}")
+        garmin_api.check(r)
         rows = r.json()
         if not rows:
             break
@@ -174,8 +173,7 @@ def _chunks(since: date, until: date):
 
 
 def _json(r):
-    if r.status_code >= 400:
-        raise garmin_api.SyncError(f"Garmin returned {r.status_code}: {r.text[:200]}")
+    garmin_api.check(r)
     return r.json()
 
 

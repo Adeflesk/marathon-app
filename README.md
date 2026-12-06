@@ -36,7 +36,8 @@ Connect. Runs you had synced from Smashrun before stay; a Garmin run replaces th
 **Smashrun as a fallback.** If Garmin sync fails (its servers sometimes refuse the app), Sync can fetch your runs
 from Smashrun instead. Generate a token in Smashrun's API Explorer (client id `client`; it lasts about 60 days)
 and set `SMASHRUN_TOKEN` in `.env`, and on Fly with `fly secrets set SMASHRUN_TOKEN=...`. The message then
-reads "Garmin failed (...), so N runs came from Smashrun". Those runs get km splits and laps but no cadence, and
+reads "Garmin failed (...), so N runs came from Smashrun", or "Garmin's servers are down (500), so ..." when the
+fault is on Garmin's side (any 5xx: nothing to fix at your end, just Sync again later). Those runs get km splits and laps but no cadence, and
 HRV and sleep wait until Garmin works again; then Garmin's copy of each run replaces Smashrun's.
 
 ## Recovery
@@ -194,7 +195,8 @@ latest result sets easy, long, threshold and interval pace for the whole plan an
 how the goal looks: on track, within reach (up to 5% off) or ambitious. Marathon pace stays at goal pace
 unless that's within 10 s/km of your threshold pace (then it sits 10 s slower than threshold for now, so
 marathon-pace work doesn't turn into threshold work), or the goal is out of reach (then it's your predicted
-pace). A parkrun or a solo 5 km in the week 7 cutback is ideal. Delete a mis-entered result to go back.
+pace). Either way the page names the result that would bring it to goal pace ("A 5 km in 25:00 or quicker
+moves it to goal pace"). A parkrun or a solo 5 km in the week 7 cutback is ideal. Delete a mis-entered result to go back.
 Long runs sit at 1.08 × the marathon pace the result predicts (`long_vs_mp`; the usual rule of thumb is 1.14,
 which proved too slow for you: your November long runs held a steady heart rate at 6:12–6:35/km), and never
 within 10 s/km of the marathon pace you train at. Keep the heart rate in the low 140s and the drift low.
