@@ -71,6 +71,12 @@ around them stayed easy. Heart-rate drift (second half against first) under 5% m
 steady. Strides days show no drift figure, because the strides lift your heart rate on purpose.
 A long run without a marathon-pace finish reads "Long run at 6:13/km (planned 6:30)".
 
+**Each run is judged at the paces you had when you ran it.** A new result changes the paces from its day on;
+earlier runs, their notes and the weekly summaries keep the paces of their day, so a slower result never turns
+last month's good runs into quick ones. On a day with two runs where one matches a logged result (the same
+distance), that run shows as the result ("5 km in 26:50, logged as a result") and the other is the one reviewed;
+both count towards the week's km.
+
 **Form note.** On easy and long runs of 8 km or more, the review says when your form faded: "Cadence fell from
 176 to 170 steps/min in the last 4 km", or "Your stride lengthened in the last 4 km" (at a pace no quicker). As
 you tire the stride gets longer and loads the ankle more, so it's worth noticing on the long runs. It's
@@ -174,6 +180,27 @@ Tuesday or Thursday. Strength is Tuesday and Thursday. Change them in `settings.
 
 Roles are `easy`, `quality` (the week's session) and `long`. Only the first quality day gets the session; `long` needs exactly one day.
 
+**Friday run.** From week 12 a short easy Friday run is added on top of the week's km: 5 km in build and peak
+weeks, 4 km in cutback and taper weeks, none in race week. Its first week is 3 km, so the step up stays inside
+the missed-week guard's 15%. With four runs a week the long run is about half the week; this adds easy running
+without touching it. Change or remove it with `extra_runs`:
+
+```json
+{ "extra_runs": [{"day": "fri", "km": 5, "from_week": 12}] }
+```
+
+**parkrun Saturdays.** On 2 Jan, 30 Jan and 27 Feb (the end of the threshold and sub-threshold blocks, and the
+first taper week) Saturday's easy run becomes a parkrun day: 1.5 km easy, 5 km at about 5 km pace, then an easy
+cool-down, at least 7.5 km in all, with its own watch file. Wednesday's session stays as it is. The card says
+which time brings marathon pace to goal pace ("26:31 or quicker…"). Once it syncs, the review gives your 5 km
+time (the run itself if you recorded the parkrun on its own, else the fastest 5 km of the day's run) with a
+**Log as a result** button, and your paces follow it. Change the dates with `parkruns` (a date that isn't a run
+day is ignored):
+
+```json
+{ "parkruns": ["2027-01-02", "2027-01-30", "2027-02-27"] }
+```
+
 ## Tuning
 
 Everything is in `settings.json` (create it next to `README.md`; any key you leave out uses the default
@@ -196,7 +223,7 @@ how the goal looks: on track, within reach (up to 5% off) or ambitious. Marathon
 unless that's within 10 s/km of your threshold pace (then it sits 10 s slower than threshold for now, so
 marathon-pace work doesn't turn into threshold work), or the goal is out of reach (then it's your predicted
 pace). Either way the page names the result that would bring it to goal pace ("A 5 km in 25:00 or quicker
-moves it to goal pace"). A parkrun or a solo 5 km in the week 7 cutback is ideal. Delete a mis-entered result to go back.
+moves it to goal pace"). The parkrun Saturdays (see Days) are the natural times. Delete a mis-entered result to go back.
 Long runs sit at 1.08 × the marathon pace the result predicts (`long_vs_mp`; the usual rule of thumb is 1.14,
 which proved too slow for you: your November long runs held a steady heart rate at 6:12–6:35/km), and never
 within 10 s/km of the marathon pace you train at. Keep the heart rate in the low 140s and the drift low.
@@ -274,7 +301,8 @@ The shape follows what coaches and the research agree on. The full write-up is i
 
 - **Weeks 1-3, rebuild:** 25 km a week, longest run 10 km, strides on Wednesday from week 2.
 - **Build:** weekly volume grows by 3 km to a 60 km peak. A cutback (about -20%) comes every fourth
-  week. The extra km as you build go on Monday and Saturday, not Sunday.
+  week. The extra km as you build go on Monday and Saturday, not Sunday; from week 12 a short Friday run is
+  added on top (see Days).
 - **Wednesday changes every few weeks**, from general speed to marathon-specific work:
 
   | Weeks (default) | Session |
