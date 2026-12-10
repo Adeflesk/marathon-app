@@ -6,6 +6,7 @@ for an open target (recoveries). Sessions follow the plan's block, counted back 
 general (fartlek), threshold (cruise intervals), strength (just under MP-10 s reps) and specific
 (long reps at MP), with a smaller version in cutback weeks and a short MP touch in the taper.
 """
+import math
 
 from .pace_engine import fmt_pace
 from .plan import _half
@@ -149,6 +150,19 @@ def strides_session(v: dict, s: dict, n: int = 6) -> dict:
     """An easy run with strides; also the fallback when a week has no room for its session."""
     steps = [_st("Easy", WU_KM, "easy", "warmup"), _strides(n), _st("CD", CD_KM, "easy", "cooldown")]
     return _session("strides", steps, v, s["paces"])
+
+
+PARKRUN_KM = 5
+PARKRUN_WU = 1.5
+PARKRUN_MIN_DAY = 7.5  # warm-up, the 5 km and at least a 1 km cool-down
+
+
+def parkrun_steps(day_km: float, paces: dict) -> list:
+    """A parkrun day: an easy warm-up, 5 km at about 5 km pace (`interval`), an easy cool-down filling the day."""
+    cd = max(1.0, math.floor((max(day_km, PARKRUN_MIN_DAY) - PARKRUN_WU - PARKRUN_KM) * 2) / 2)
+    return [_st("Warm up", PARKRUN_WU, "easy", "warmup"),
+            _st("parkrun", PARKRUN_KM, "interval", "active", note="5 km, hard and even."),
+            _st("CD", cd, "easy", "cooldown")]
 
 
 def quality_session(v: dict, week_index: int, s: dict, max_km: float,

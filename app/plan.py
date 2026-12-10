@@ -158,6 +158,8 @@ def generate(s: dict, today: date) -> list[dict]:
             if d == quality_day and sess:
                 wk = _w(day, sess["type"], km_by_day[d], sess["pace"], sess["note"])
                 wk["steps"], wk["hard"] = sess["steps"], sess["hard"]
+            elif day.isoformat() in (s.get("parkruns") or []):
+                wk = _parkrun(day, km_by_day[d], s["paces"])
             else:
                 wk = _w(day, "easy", km_by_day[d], "easy", EASY_NOTE)
             workouts.append(wk)
@@ -246,6 +248,17 @@ def _size_mid_week(v, i, s, days, quality_day, weights, total_w, rest, is_race_w
             out[d] = _half((rest - out.get(quality_day, 0)) * weights[d] / easy_w)
         assigned += out[d]
     return out, sess
+
+
+def _parkrun(day: date, km: float, paces: dict) -> dict:
+    """The planned easy run on a parkrun date, as a parkrun day. `added_km` is what it adds to the week."""
+    from .sessions import describe, parkrun_steps, session_km  # sessions imports plan
+
+    steps = parkrun_steps(km, paces)
+    day_km = session_km(steps, paces)
+    wk = _w(day, "parkrun", day_km, "interval", describe(steps, paces))
+    wk["steps"], wk["hard"], wk["added_km"] = steps, True, max(0.0, day_km - km)
+    return wk
 
 
 def _extra_km(phase: str, km: float, first: bool = False) -> float:

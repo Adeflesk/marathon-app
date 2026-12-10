@@ -68,3 +68,11 @@ def test_easy_and_long_start_with_an_open_warmup_km(settings):
 def test_race_has_no_warmup_step(settings):
     msgs = garmin.steps_for({"type": "race", "km": 42.2}, settings["paces"])
     assert len(msgs) == 1 and msgs[0].intensity == Intensity.ACTIVE.value
+
+
+def test_parkrun_file(settings):
+    w = next(x for wk in generate(settings, TODAY) for x in wk["workouts"] if x["type"] == "parkrun")
+    msgs = garmin.steps_for(w, settings["paces"])
+    assert [m.intensity for m in msgs] == [Intensity.WARMUP.value, Intensity.ACTIVE.value, Intensity.COOLDOWN.value]
+    assert msgs[1].target_type == WorkoutStepTarget.SPEED.value
+    assert msgs[1].custom_target_speed_low < 1000 / settings["paces"]["interval"] < msgs[1].custom_target_speed_high

@@ -72,3 +72,18 @@ def test_token_warning_only_in_the_last_week():
     assert page(expires=TUE_W3 + timedelta(days=8))["token_warning"] is None
     assert page(expires=TUE_W3 + timedelta(days=7))["token_warning"]["days"] == 7
     assert page(expires=TUE_W3 - timedelta(days=1))["token_warning"]["days"] == -1  # ran out: still shown
+
+
+def test_trim_keeps_the_parkrun_5k():
+    ci = {10: {"week": 10, "feel": 3, "pain": 5, "note": ""}}  # 0.8 on week 11
+    _, weeks = view.build_view(facts(checkins=ci), date(2026, 12, 30))
+    assert weeks[10]["factor"] == 0.8
+    p = next(x for x in weeks[10]["workouts"] if x["type"] == "parkrun")
+    assert any(st.get("km") == 5 and st["intensity"] == "active" for st in p["steps"])
+
+
+def test_moved_parkrun_keeps_its_steps():
+    mv = [{"date": "2027-01-02", "session": "run", "new_date": "2027-01-01"}]
+    _, weeks = view.build_view(facts(moves=mv), date(2026, 12, 30))
+    p = next(x for x in weeks[10]["workouts"] if x.get("orig_date") == date(2027, 1, 2))
+    assert p["type"] == "parkrun" and p["date"] == date(2027, 1, 1) and p["steps"][1]["km"] == 5

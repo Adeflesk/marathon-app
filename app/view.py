@@ -206,7 +206,7 @@ def scale_and_shift_runs(weeks: list[dict], s: dict, f: Facts, t: date, moved: d
             day = _run_day(wo, moved)
             # the trim reaches the runs from its start day to Sunday, synced or not
             in_trim = trim_from is not None and day is not None and trim_from <= day <= sunday
-            quality = in_trim and rep_off and "steps" in wo and wo["type"] != "strides"
+            quality = in_trim and rep_off and "steps" in wo and wo["type"] not in ("strides", "parkrun")
             # the trim's session keeps the check-in's (or guard's) scaling and just loses one rep, so its rep
             # length and cool-down match the session without the trim
             wo_factor = min(run_factor, RECOVERY_FACTOR) if in_trim and not quality else run_factor
@@ -398,7 +398,7 @@ def attach_strength(w: dict, s: dict, eq: dict, st: dict, t: date, moved: dict |
                     for d in (a_day, b_day))
     balance = st["balance_stage"] if b_day >= t else ankle.balance_stage(
         b_day, st["snacks"], st["tests"], st["checks"], hop_b, st["logs"], st["checkins"], weeks or [w])
-    q = next((wo for wo in w["workouts"] if "steps" in wo), None)
+    q = next((wo for wo in w["workouts"] if "steps" in wo and wo["type"] != "parkrun"), None)
     wed_bad = bool(q and q.get("review") and q["review"]["verdict"] == "bad")
     ctx = {"factor": w["factor"], "wed_bad": wed_bad, "ankle_flag": flagged(a_day), "hop_stage": hop_a,
            "balance_stage": balance, "restart": st["restart"], "days": s["strength_days"]}

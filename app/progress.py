@@ -296,7 +296,7 @@ def ankle_table(weeks: list[dict], tests: list[dict]) -> dict:
 
 EASY_QUICK = 10  # easy runs this much quicker than easy pace, on average, get the easy-pace focus
 SNACK_DAYS = 4
-TYPE_NAMES = {"strides": "Strides", "fartlek": "Fartlek", "threshold": "Threshold session",
+TYPE_NAMES = {"parkrun": "parkrun", "strides": "Strides", "fartlek": "Fartlek", "threshold": "Threshold session",
               "strength": "Strength session", "specific": "Marathon-pace session", "mp": "Marathon-pace session"}
 
 

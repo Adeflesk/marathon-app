@@ -48,13 +48,13 @@ def test_quality_every_week_but_first(settings):
     weeks, _ = build(settings, {})
     assert not any("steps" in x for x in weeks[0]["workouts"])
     for w in weeks[1:]:
-        assert sum("steps" in x for x in w["workouts"]) == 1, w["week"]
+        assert sum("steps" in x and x["type"] != "parkrun" for x in w["workouts"]) == 1, w["week"]
 
 
 @pytest.mark.parametrize("over", VARIANTS)
 def test_at_most_one_session(settings, over):
     weeks, _ = build(settings, over)
-    assert all(sum("steps" in x for x in w["workouts"]) <= 1 for w in weeks)
+    assert all(sum("steps" in x and x["type"] != "parkrun" for x in w["workouts"]) <= 1 for w in weeks)
 
 
 @pytest.mark.parametrize("over", VARIANTS)
@@ -68,7 +68,7 @@ def test_nothing_after_race(settings, over):
 def test_no_quality_day(settings):
     settings["run_days"] = {"mon": "easy", "sat": "easy", "sun": "long"}
     weeks = generate(settings, TODAY)
-    assert weeks and not any("steps" in x for w in weeks for x in w["workouts"])
+    assert weeks and not any("steps" in x and x["type"] != "parkrun" for w in weeks for x in w["workouts"])
 
 
 def test_quality_km_matches_steps(settings):
@@ -157,3 +157,26 @@ def test_friday_run_is_on_top(settings):
     for a, b in zip(plain[11:18], extra[11:18]):
         assert b["target_km"] == a["target_km"] + (3 if a["week"] == 12 else 4 if a["phase"] == "Cutback" else 5)
         assert [x["km"] for x in a["workouts"]] == [x["km"] for x in b["workouts"] if not x.get("extra")]
+
+
+def test_parkrun_saturdays(settings):
+    weeks = generate(settings, TODAY)
+    days = {x["date"].isoformat(): x for w in weeks for x in w["workouts"] if x["type"] == "parkrun"}
+    assert sorted(days) == ["2027-01-02", "2027-01-30", "2027-02-27"]
+    p = days["2027-01-02"]
+    assert p["km"] >= 7.5 and [st["km"] for st in p["steps"]][:2] == [1.5, 5]
+    assert p["steps"][1]["pace"] == "interval" and p["steps"][1]["intensity"] == "active"
+    assert p["km"] == sum(st["km"] for st in p["steps"])
+
+
+def test_parkrun_week_keeps_its_wednesday(settings):
+    plain = generate({**settings, "parkruns": []}, TODAY)
+    park = generate(settings, TODAY)
+    wed = lambda w: next(x for x in w["workouts"] if x["date"].weekday() == 2)
+    for i in (10, 14, 18):
+        assert wed(plain[i]) == wed(park[i])
+
+
+def test_parkrun_date_off_a_run_day_is_ignored(settings):
+    weeks = generate({**settings, "parkruns": ["2027-01-07"]}, TODAY)  # a Thursday
+    assert not any(x["type"] == "parkrun" for w in weeks for x in w["workouts"])
