@@ -37,7 +37,7 @@ The plan is **never stored**. Every request recomputes it from settings, and onl
 are persisted. Keep it that way: changing `settings.json` or the generator should reshape the whole plan.
 
 - `app/config.py` — `DEFAULTS` merged with optional `settings.json` at the repo root. Dict values are
-  shallow-merged, except keys in `REPLACE_KEYS` (`run_days`, `ankle_days`) which replace wholesale.
+  shallow-merged, except keys in `REPLACE_KEYS` (`run_days`, `ankle_days`, `extra_runs`, `parkruns`) which replace wholesale.
   Also loads `.env` itself (no python-dotenv). `plan_start` is pinned (must be a Monday) so week numbers
   don't drift. Settings include `ankle_days` (default `["mon", "wed", "fri", "sat"]`) and `injured_side`
   (default `"right"`).
@@ -51,7 +51,12 @@ are persisted. Keep it that way: changing `settings.json` or the generator shoul
       first strength week.
   - `generate()` spreads each week's km over `run_days` by role (`easy`, `quality`, exactly one `long`).
     The quality day's session sets its own km (its cool-down fills the day), easy runs keep a floor,
-    and the last mid-week run absorbs rounding. Each week gains `strength_block` (count of cutbacks
+    and the last mid-week run absorbs rounding. Then, on top of the week's km: `extra_runs` (default a Friday
+    easy run from week 12, `_extra_km`: full in Build/Peak, ≤ 4 in Cutback/Taper, none in race week, ≤ 3 its first
+    week so the guard's 1.15 step holds; marked `extra`), and a planned easy run on a `parkruns` date becomes type
+    `parkrun` (`sessions.parkrun_steps`: 1.5 km warm-up, 5 km at `interval`, cool-down filling the day, ≥ 7.5 km;
+    `added_km` is what it adds). A parkrun has steps but is never "the quality session": the recovery trim's rep,
+    Strength A's `wed_bad` and the trims' rep cuts skip it (`scale_session` only shrinks its cool-down). Each week gains `strength_block` (count of cutbacks
     prior/at that week: 0 for weeks 1–6, 1 for 7–10, 2 for 11–14, 3 from 15).
   - `feedback_factor()` turns a check-in into a 0.8/0.9/1.0 multiplier; the plan only ever adjusts
     down.
@@ -99,7 +104,10 @@ are persisted. Keep it that way: changing `settings.json` or the generator shoul
     generate → `ankle_state()` → `scale_and_shift_runs()` (each week by the smaller of the *previous* week's
     check-in factor and the missed-week guard, `volume_guard()`: known weeks are over and covered by
     `last_sync`, marked `w["synced"]`; fuel notes; moves, then relocate) → `join_actuals()` (actual runs by date;
-    a day with two runs shares its actual, the longer run gets the review; then `attach_strength()`, shifted
+    a day with two runs shares its actual; `review_run()` picks the run reviewed: the longest that doesn't match a
+    logged result (`pace_engine.close_km`), shown instead as `result_run`, or on a parkrun day the result's / a
+    ~5 km run; each workout carries `paces`, from `paces_on()` (the goals and result on or before its date) for past
+    days and `s["paces"]` from today, used by its review, its pace band and (past sessions) its note; then `attach_strength()`, shifted
     before logs are looked up, with suggestions and snacks; then relocate strength) → `mark_done_and_movable()`.
   - Recovery: `Facts` also holds `wellness` and `trims`. `scale_and_shift_runs()` applies trims (the rest of the week at
     0.9 and a rep off the next session, or the next run easy at 0.8; never race week) from the trim's stored `start`
@@ -108,6 +116,7 @@ are persisted. Keep it that way: changing `settings.json` or the generator shoul
     `recovery_state()` puts `recovery.state()` on each week, and strength follows a trim (loads held).
   - Also the questions pages ask of a built view: `missing_runs()`, `session_at()`, `move_warning()`.
   - Page data from a built view, pure too: `dashboard()` is everything This week shows (`next_run()`, `last_run()`,
+    `unlock` (the 5 km time that brings MP to goal pace), `offer_result()` (a reviewed parkrun's time, unless logged),
     `ankle_tests()`, `last_summary()`, `profile()`, the token warning); its route only adds the message and sync line.
 - `app/main.py` — the shell: routes, the auth and same-origin middlewares, Jinja filters, and `build_view()`,
   which is `view.build_view(view.load_facts(), today())` (tests patch `main.today`). This week and Progress go
@@ -186,15 +195,17 @@ are persisted. Keep it that way: changing `settings.json` or the generator shoul
 - `app/review.py` — pure post-run review, recomputed per request like the plan: per-km pace and HR from
   splits, heart-rate drift (second half against first, first km excluded), easy runs quicker than MP + 20 s
   flagged, the long run's MP finish checked from its last splits, and structured sessions checked rep by
-  rep from Garmin `work` laps (within 10 s/km is on pace). A long run without an MP finish reads "Long run at
+  rep from Garmin `work` laps (within 10 s/km is on pace). A parkrun's review is its 5 km time (`five_k_seconds`:
+  the run itself when ~5 km, else the fastest 5 full km splits) as `five_k` and "5 km in 26:31.". A long run without an MP finish reads "Long run at
   {pace} (planned {long})". `mp_on` (True/False on a long run with an MP finish, else None) and `form` (a form note
   was given) feed the scorecard. `splits()` drops splits under `MIN_SPLIT_KM` (50 m) and carries `cadence`, `stride`,
   `contact`; `form_note()` (easy and long runs, ≥ 8 full km with cadence; the part before an MP finish) notes
   cadence down ≥ 4 steps/min or stride up ≥ 5% at a pace no quicker, early part against the last third. Never
   changes the verdict. Strides days list each stride without judging it, skip drift, and
   warn (never "bad") only when the easy running around them is too quick. `build_view` attaches `review` to each planned
-  workout whose day has a synced run with details (the day's longest run).
-- `app/db.py` — tables: `activities` (synced runs), `run_details` (JSON km splits and laps per run),
+  workout whose day has a synced run with details (the run `view.review_run()` picks).
+- `app/db.py` — `actual_by_date()` gives each day's totals, its longest run (`main`) and every run (`runs`, longest
+  first). Tables: `activities` (synced runs), `run_details` (JSON km splits and laps per run),
   `checkins` (keyed by week number), `strength_logs` (logged sets, weight, reps, rating, ankle pain),
   `snack_logs` (daily ankle snack ticks), `ankle_tests` (readiness test values), `ankle_checks` (morning ankle checks),
   `moves` (a session's original date + `run`/`A`/`B` → new date, or NULL when skipped), `wellness` (daily HRV, resting HR, sleep, stress, weight), `recovery_trims` (recovery choices: date pressed + `trim`/`easy` + `start`, the first day it applies), `run_files` (original FIT per Garmin run), `run_source` (which activities came from Garmin), `steps` (Garmin daily step totals), `run_steps` (each Garmin run's steps; `db.steps()` subtracts them per day at

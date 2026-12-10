@@ -12,9 +12,9 @@ from math import gcd
 
 from . import ankle, db, fuel, garmin_api, moves, progress, progression, recovery, review, strength
 from .config import load_settings, race_date
-from .pace_engine import LONG_VS_MP, MP_GAP, from_result, parse_time
+from .pace_engine import LONG_VS_MP, MP_GAP, close_km, from_result, parse_time, riegel
 from .plan import DAYS, EASY_NOTE, _half, feedback_factor, generate, volume_caps
-from .sessions import drop_rep, scale_session
+from .sessions import describe, drop_rep, scale_session
 
 GOAL_SETTINGS = "settings"  # a stored goal meaning "back to whatever settings.json says"
 SESSIONS = {"run", "A", "B"}  # what a move can apply to: a run, or strength session A or B
@@ -48,7 +48,7 @@ def load_facts() -> Facts:
     return Facts(
         settings=load_settings(),
         actual=actual,
-        details=db.run_details([a["main"]["id"] for a in actual.values()]),
+        details=db.run_details([r["id"] for a in actual.values() for r in a["runs"]]),
         checkins=db.checkins(),
         moves=db.moves(),
         goals=db.goals(),
@@ -107,10 +107,21 @@ def apply_result(s: dict, t: date, results: list[dict]) -> None:
     """The latest race or time trial on or before `t` sets the paces, with a read of the goal."""
     latest = next((r for r in reversed(results) if r["date"] <= t.isoformat()), None)
     if latest:
-        read = from_result(s["paces"], parse_time(s["goal_time"]), latest["km"], latest["seconds"],
-                           s.get("long_vs_mp", LONG_VS_MP))
+        goal, lvm = parse_time(s["goal_time"]), s.get("long_vs_mp", LONG_VS_MP)
+        read = from_result(s["paces"], goal, latest["km"], latest["seconds"], lvm)
+        # the parkrun card's target is a 5 km time, whatever distance the latest result was
+        read["unlock_5k"] = read["unlock"] if close_km(latest["km"], 5) else \
+            from_result(s["paces"], goal, 5, riegel(latest["seconds"], latest["km"], 5), lvm)["unlock"]
         s["paces"] = read["paces"]
         s["result"] = {**latest, **read}
+
+
+def paces_on(settings: dict, goals: list[dict], results: list[dict], day: date) -> dict:
+    """The paces in force on `day`: the settings with the goals and the latest result on or before it applied."""
+    s = copy.deepcopy(settings)
+    apply_goal(s, day, goals)
+    apply_result(s, day, results)
+    return s["paces"]
 
 
 def volume_guard(weeks: list[dict], actual: dict, checkins: dict, t: date, base: float,
@@ -206,7 +217,7 @@ def scale_and_shift_runs(weeks: list[dict], s: dict, f: Facts, t: date, moved: d
             day = _run_day(wo, moved)
             # the trim reaches the runs from its start day to Sunday, synced or not
             in_trim = trim_from is not None and day is not None and trim_from <= day <= sunday
-            quality = in_trim and rep_off and "steps" in wo and wo["type"] != "strides"
+            quality = in_trim and rep_off and "steps" in wo and wo["type"] not in ("strides", "parkrun")
             # the trim's session keeps the check-in's (or guard's) scaling and just loses one rep, so its rep
             # length and cool-down match the session without the trim
             wo_factor = min(run_factor, RECOVERY_FACTOR) if in_trim and not quality else run_factor
@@ -241,6 +252,20 @@ def join_actuals(weeks: list[dict], s: dict, f: Facts, t: date, st: dict, moved:
     planned: dict[date, float] = {}
     lead: dict[date, dict] = {}
     seen: dict[date, int] = {}
+    by_day: dict[str, list[dict]] = {}  # logged results by date
+    for r in f.results:
+        by_day.setdefault(r["date"], []).append(r)
+    in_force: dict[tuple, dict] = {}  # paces by (goals so far, latest result): only a few states over a plan
+
+    def paces_for(day: date) -> dict:
+        if day >= t:  # today and the weeks ahead follow today's paces
+            return s["paces"]
+        key = (sum(g["date"] <= day.isoformat() for g in f.goals),
+               next((r["date"] for r in reversed(f.results) if r["date"] <= day.isoformat()), None))
+        if key not in in_force:
+            in_force[key] = paces_on(f.settings, f.goals, f.results, day)
+        return in_force[key]
+
     for wo in (wo for w in weeks for wo in w["workouts"] if not wo.get("skipped")):
         wo["fit_n"] = seen.get(wo["date"], 0)  # its index for /workout/{day}.fit?n=
         seen[wo["date"]] = wo["fit_n"] + 1
@@ -256,8 +281,13 @@ def join_actuals(weeks: list[dict], s: dict, f: Facts, t: date, st: dict, moved:
             wo["actual_pace"] = (a["seconds"] / a["km"]) if a and a["km"] else None
             wo["compliance"] = round(100 * a["km"] / day_km) if a and day_km else None
             wo["past"] = wo["date"] < t
-            detail = f.details.get(a["main"]["id"]) if a and lead.get(wo["date"]) is wo else None
-            wo["review"] = review.review(wo, a["main"], detail, s["paces"]) if detail else None
+            wo["paces"] = paces_for(wo["date"])  # a past run is judged, and shown, at the paces it was run at
+            if "steps" in wo and wo["paces"] is not s["paces"]:
+                wo["note"] = describe(wo["steps"], wo["paces"])
+            run, match = review_run(a, by_day.get(wo["date"].isoformat(), []), wo["type"]) if a else (None, None)
+            wo["result_run"] = {"km": match["km"], "seconds": match["seconds"]} if match else None
+            detail = f.details.get(run["id"]) if run and lead.get(wo["date"]) is wo else None
+            wo["review"] = review.review(wo, run, detail, wo["paces"]) if detail else None
         w["target_km"] = round(sum(wo["km"] for wo in w["workouts"] if not wo.get("skipped")), 1)
         for i in range(7):
             d = (w["start"] + timedelta(days=i)).isoformat()
@@ -398,7 +428,7 @@ def attach_strength(w: dict, s: dict, eq: dict, st: dict, t: date, moved: dict |
                     for d in (a_day, b_day))
     balance = st["balance_stage"] if b_day >= t else ankle.balance_stage(
         b_day, st["snacks"], st["tests"], st["checks"], hop_b, st["logs"], st["checkins"], weeks or [w])
-    q = next((wo for wo in w["workouts"] if "steps" in wo), None)
+    q = next((wo for wo in w["workouts"] if "steps" in wo and wo["type"] != "parkrun"), None)
     wed_bad = bool(q and q.get("review") and q["review"]["verdict"] == "bad")
     ctx = {"factor": w["factor"], "wed_bad": wed_bad, "ankle_flag": flagged(a_day), "hop_stage": hop_a,
            "balance_stage": balance, "restart": st["restart"], "days": s["strength_days"]}
@@ -490,11 +520,14 @@ def dashboard(s: dict, weeks: list[dict], t: date, results: list[dict], token_ex
     prev_week = weeks[upcoming["week"] - 2] if upcoming and upcoming["week"] > 1 else None
     strength_sessions = [x for w in weeks for x in w.get("strength", []) if x["date"] == t and not x.get("skipped")]
     left = (token_expires - t).days if token_expires else None
+    last = last_run(weeks, t)
     return {
         "s": s, "today": t, "race_day": race_date(s), "days_left": (race_date(s) - t).days,
         "paces": s["paces"], "goal": s["goal_time"], "injured_side": s["injured_side"],
         "week": upcoming, "prev_week": prev_week,
-        "next_run": next_run(weeks, t), "last_run": last_run(weeks, t),
+        "next_run": next_run(weeks, t), "last_run": last,
+        "unlock": (s.get("result") or {}).get("unlock_5k"),  # the 5 km time that brings MP to goal pace
+        "offer_result": offer_result(weeks, t, results),
         "strength_session": strength_sessions[0] if strength_sessions else None,  # two only after a Move anyway
         "strength_sessions": strength_sessions,
         "snack_today": (upcoming or {}).get("snack", {}).get(t),
@@ -521,6 +554,29 @@ def next_run(weeks: list[dict], t: date) -> dict | None:
         return None
     return max((wo for w in weeks for wo in w["workouts"]
                 if wo["date"] == first["date"] and wo["km"] > 0 and not wo.get("skipped")), key=lambda wo: wo["km"])
+
+
+def review_run(day: dict, results_today: list[dict], kind: str) -> tuple[dict | None, dict | None]:
+    """(The run to review against the planned workout, the run that matches a logged result), for one day's actual.
+
+    A parkrun day reviews the result's run, else a run of about 5 km, else the longest. Any other day reviews the
+    longest run that isn't the result's, so a 5 km logged as a result is never judged as the easy run."""
+    runs = day.get("runs") or [day["main"]]
+    match = next((r for r in runs for res in results_today if close_km(r["km"], res["km"])), None)
+    if kind == "parkrun":
+        five = next((r for r in runs if close_km(r["km"], review.PARKRUN_KM)), None)
+        return match or five or runs[0], match
+    return next((r for r in runs if r is not match), None), match
+
+
+def offer_result(weeks: list[dict], t: date, results: list[dict]) -> dict | None:
+    """The latest parkrun of the last 7 days with a 5 km time, to log as a result unless that day has one."""
+    runs = [wo for w in weeks for wo in w["workouts"] if wo["type"] == "parkrun" and wo["date"] <= t
+            and (t - wo["date"]).days <= 7 and (wo.get("review") or {}).get("five_k")]
+    if not runs:
+        return None
+    day = runs[-1]["date"].isoformat()
+    return None if any(r["date"] == day for r in results) else {"date": day, "seconds": runs[-1]["review"]["five_k"]}
 
 
 def last_run(weeks: list[dict], t: date) -> dict | None:

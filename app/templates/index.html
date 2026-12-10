@@ -204,6 +204,7 @@
   {{ ui.band_bar(next_run, paces, "reveal") }}
   {{ ui.key_for(next_run, paces) }}
   <p class="note">{{ next_run.note }}</p>
+  {% if next_run.type == 'parkrun' %}<p class="note">{% if unlock %}{{ unlock|clock }} or quicker brings marathon pace to goal pace.{% elif s.result %}Your goal pace is already in reach: run it as a check.{% else %}Log the time afterwards and your paces follow it.{% endif %}</p>{% endif %}
   {% if next_run.fuel %}<p class="fuel">{{ next_run.fuel }}</p>{% endif %}
   {% if next_run.actual_km is not none %}
   <p class="done-line">Done: {{ next_run.actual_km|km }} km at {{ next_run.actual_pace|pace }}/km{% if next_run.compliance is not none %}, {{ next_run.compliance }}% of plan{% endif %}.</p>
@@ -241,6 +242,14 @@
 {% if tests_due %}{{ sx.test_card(today, tests, injured_side) }}{% endif %}
 {% if snack_today %}{{ sx.snack_card(snack_today) }}{% endif %}
 
+{% if offer_result %}
+<section class="stack" aria-labelledby="parkrun-h">
+  <h2 id="parkrun-h">parkrun, {{ offer_result.date|longdate }}</h2>
+  <p>5 km in <strong>{{ offer_result.seconds|clock }}</strong>. Log it and your paces follow it.</p>
+  <form method="post" action="/result"><input type="hidden" name="date" value="{{ offer_result.date }}"><input type="hidden" name="km" value="5"><input type="hidden" name="time" value="{{ offer_result.seconds|clock }}">
+    <button type="submit" class="button quiet">Log {{ offer_result.seconds|clock }} as a result</button></form>
+</section>
+{% endif %}
 {% if last_run %}
 {% set r = last_run.review %}
 <section class="stack" aria-labelledby="last-h">
@@ -248,6 +257,7 @@
   <p class="mute">{{ last_run.date.strftime('%A %-d %B') }}: {{ ui.TYPE_NAMES.get(last_run.type, last_run.type)|lower }}, {{ last_run.actual_km|km }} km at {{ last_run.actual_pace|pace }}/km.</p>
   <div class="review v-{{ r.verdict }} stack">
     <p class="headline">{{ r.headline }}</p>
+    {% if last_run.result_run and last_run.type != 'parkrun' %}<p class="mute">{{ last_run.result_run.km|km }} km in {{ last_run.result_run.seconds|clock }}, logged as a result.</p>{% endif %}
     {% if r.reps %}
     <ol class="reps" aria-label="{{ 'Strides' if last_run.type == 'strides' else 'Reps' }}">
       {% for x in r.reps %}
@@ -300,6 +310,7 @@
         </small>
       </span>
       {% if w.review %}<span class="verdict v-{{ w.review.verdict }}">{{ w.review.headline }}</span>{% endif %}
+      {% if w.result_run and w.type != 'parkrun' %}<span class="small mute">{{ w.result_run.km|km }} km in {{ w.result_run.seconds|clock }}, logged as a result.</span>{% endif %}
       {% if w.fuel and not w.skipped %}<span class="fuel small mute">{{ w.fuel }}
         {%- if w.actual_km is not none %}
         <form method="post" action="/fuel" class="inline"><input type="hidden" name="date" value="{{ w.date.isoformat() }}">

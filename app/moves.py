@@ -82,6 +82,8 @@ def session_name(session: str, item: dict) -> str:
         return f"Strength {session}"
     if item["type"] == "long":
         return "long run"
+    if item["type"] == "parkrun":
+        return "parkrun"
     if "steps" in item:
         return "speed session"
     return "easy run" if item["type"] == "easy" else f"{item['type']} run"

@@ -7,6 +7,14 @@ def fmt_pace(sec_per_km: float) -> str:
     return f"{s // 60}:{s % 60:02d}"
 
 
+KM_REL, KM_ABS = 0.03, 0.2  # two runs are the same distance within 3% or 0.2 km
+
+
+def close_km(a: float, b: float) -> bool:
+    """The same distance, for matching runs (a sync against its older row, a run against a logged result)."""
+    return abs(a - b) <= max(KM_ABS, KM_REL * max(a, b))
+
+
 def fmt_time(seconds: float) -> str:
     s = int(round(seconds))
     return f"{s // 3600}:{(s % 3600) // 60:02d}:{s % 60:02d}"

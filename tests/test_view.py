@@ -65,7 +65,7 @@ def test_trim_shrinks_every_session(settings):
     from app.sessions import scale_session
     for week in generate(settings, main.today()):
         for x in week["workouts"]:
-            if "steps" in x and x["type"] != "strides":
+            if "steps" in x and x["type"] not in ("strides", "parkrun"):  # a parkrun keeps its 5 km
                 before = session_km(x["steps"], settings["paces"])
                 scale_session(x, 0.8, settings["paces"])
                 assert session_km(x["steps"], settings["paces"]) < before - 0.4, (week["week"], x["type"], x["note"])

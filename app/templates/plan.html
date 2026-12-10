@@ -42,7 +42,7 @@
       <span>
         <span style="display:block; width: {{ (100 * w.target_km / maxkm)|round(1) }}%">
           <span class="band mini" role="img" aria-label="Week {{ w.week }}: {{ w.target_km|km }} km">
-            {%- for x in w.workouts if x.km > 0 %}{% if not loop.first %}<b class="sep"></b>{% endif %}{% for sg in band(x, s.paces) %}<i class="e-{{ sg.effort }}" style="flex-grow: {{ '%.3f'|format(sg.km) }}"></i>{% endfor %}{% endfor -%}
+            {%- for x in w.workouts if x.km > 0 %}{% if not loop.first %}<b class="sep"></b>{% endif %}{% for sg in band(x, x.paces or s.paces) %}<i class="e-{{ sg.effort }}" style="flex-grow: {{ '%.3f'|format(sg.km) }}"></i>{% endfor %}{% endfor -%}
           </span>
         </span>
         <span class="tag">

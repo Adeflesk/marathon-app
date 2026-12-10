@@ -296,7 +296,7 @@ def ankle_table(weeks: list[dict], tests: list[dict]) -> dict:
 
 EASY_QUICK = 10  # easy runs this much quicker than easy pace, on average, get the easy-pace focus
 SNACK_DAYS = 4
-TYPE_NAMES = {"strides": "Strides", "fartlek": "Fartlek", "threshold": "Threshold session",
+TYPE_NAMES = {"parkrun": "parkrun", "strides": "Strides", "fartlek": "Fartlek", "threshold": "Threshold session",
               "strength": "Strength session", "specific": "Marathon-pace session", "mp": "Marathon-pace session"}
 
 
@@ -352,9 +352,13 @@ def _summary(w: dict, weeks: list[dict], s: dict, st: dict, results: list[dict])
 
     # "Next week": the first rule that applies
     triggers = ankle._triggers(st["checks"], st["logs"], st["checkins"], weeks)
-    easy = [wo for wo in ran if wo["type"] == "easy" and wo.get("actual_pace")]
-    easy_km = sum(wo["actual_km"] for wo in easy)
-    easy_pace = sum(wo["actual_pace"] * wo["actual_km"] for wo in easy) / easy_km if easy_km else None
+    # easy days without a run logged as a result (a parkrun on an easy day is the result, not easy running)
+    easy = [(wo, km, secs) for wo, km, secs in (_easy_part(wo) for wo in ran if wo["type"] == "easy") if km > 0]
+    easy_km = sum(km for _, km, _ in easy)
+    easy_pace = sum(secs for _, _, secs in easy) / easy_km if easy_km else None
+    # each run against the easy pace in force when it was run, so a later result doesn't re-judge the week
+    easy_ref = sum((wo.get("paces") or s["paces"])["easy"] * km for wo, km, _ in easy) / easy_km \
+        if easy_km else None
     long = next((wo for wo in ran if wo["type"] == "long"), None)
     drift = (long.get("review") or {}).get("drift") if long else None
     next_n = w["week"] + 1
@@ -364,8 +368,8 @@ def _summary(w: dict, weeks: list[dict], s: dict, st: dict, results: list[dict])
          "Ankle first: stop any exercise that takes the ankle above 3 out of 10, and keep up the morning check."),
         (bool(nxt and (nxt.get("guard") or {}).get("why") == "hold"),
          "Ease back in: the plan holds next week's volume, so just get the runs done."),
-        (easy_pace is not None and easy_pace < s["paces"]["easy"] - EASY_QUICK,
-         f"Keep easy runs at {_pace(s['paces']['easy'])}/km or slower: they averaged {_pace(easy_pace or 0)}/km."),
+        (easy_pace is not None and easy_pace < easy_ref - EASY_QUICK,
+         f"Keep easy runs at {_pace(easy_ref or 0)}/km or slower: they averaged {_pace(easy_pace or 0)}/km."),
         (drift is not None and drift >= DRIFT_WARN,
          f"Start the long run slower: heart rate drifted {drift}%."),
         (snack_days < SNACK_DAYS, f"Tick {SNACK_DAYS} snack days next week: {snack_days} this week."),
@@ -377,6 +381,16 @@ def _summary(w: dict, weeks: list[dict], s: dict, st: dict, results: list[dict])
     return {"week": w["week"], "start": w["start"], "end": w["start"] + timedelta(days=6),
             "planned": w["target_km"], "done": w["actual_km"], "sentences": sentences, "next": focus,
             "fuel": fuel}
+
+
+def _easy_part(wo: dict) -> tuple[dict, float, float]:
+    """(wo, km, seconds) of a done easy day's running, less any run logged as a result."""
+    if not wo.get("actual_pace"):
+        return wo, 0.0, 0.0
+    km, secs = wo["actual_km"], wo["actual_pace"] * wo["actual_km"]
+    if wo.get("result_run"):
+        km, secs = km - wo["result_run"]["km"], secs - wo["result_run"]["seconds"]
+    return (wo, km, secs) if km >= 0.5 else (wo, 0.0, 0.0)
 
 
 def summaries(weeks: list[dict], s: dict, st: dict, results: list[dict], t: date,
