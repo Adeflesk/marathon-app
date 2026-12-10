@@ -14,6 +14,7 @@ from datetime import date, datetime, timedelta
 import httpx
 
 from . import db, fitfile, garmin_api
+from .pace_engine import close_km
 
 MAX_DETAILS_PER_SYNC = 40
 RUN_TYPES = {"running", "treadmill_running", "trail_running", "track_running", "indoor_running", "virtual_run",
@@ -21,14 +22,12 @@ RUN_TYPES = {"running", "treadmill_running", "trail_running", "track_running", "
 SEARCH = "/activitylist-service/activities/search/activities"
 PAGE = 100
 MAX_PAGES = 20
-KM_REL, KM_ABS = 0.03, 0.2
 FIT_FAILURES = "garmin_fit_failures"  # meta: {"count", "last_error", "at"} of FIT downloads or reads that failed
 
 log = logging.getLogger(__name__)
 
 
-def _close(a: float, b: float) -> bool:
-    return abs(a - b) <= max(KM_ABS, KM_REL * max(a, b))
+_close = close_km  # smashrun imports it from here
 
 
 def _fit_bytes(zip_bytes: bytes) -> bytes:

@@ -209,3 +209,30 @@ def test_form_flag_follows_form_note(settings):
                              {"splits": form_run(12, cad), "laps": []}, settings["paces"])
     assert r(lambda k: 176 if k <= 8 else 170)["form"] is True
     assert r(lambda k: 176)["form"] is False
+
+
+def parkrun_day(settings):
+    from app.sessions import parkrun_steps
+    return {"type": "parkrun", "km": 7.5, "steps": parkrun_steps(7.5, settings["paces"])}
+
+
+def test_parkrun_review_reads_the_5k_from_a_5k_run(settings):
+    r = review.review(parkrun_day(settings), {"km": 5.0, "seconds": 1591}, {"splits": [], "laps": []},
+                      settings["paces"])
+    assert r["five_k"] == 1591 and r["headline"] == "5 km in 26:31." and r["verdict"] == "good"
+
+
+def test_parkrun_review_finds_the_fastest_5km_in_splits(settings):
+    # 8 km: 1 km at 7:00, 5 km at 5:20, 2 km at 7:00 → 5 × 320 = 1600
+    paces = [420] + [320] * 5 + [420] * 2
+    sp = [{"distance": float(i + 1), "seconds": sum(paces[:i + 1]), "heartRate": 150} for i in range(8)]
+    r = review.review(parkrun_day(settings), {"km": 8.0, "seconds": sum(paces)}, {"splits": sp, "laps": []},
+                      settings["paces"])
+    assert r["five_k"] == 1600 and r["headline"] == "5 km in 26:40."
+
+
+def test_parkrun_review_without_5_km_says_so(settings):
+    sp = [{"distance": float(i + 1), "seconds": 400 * (i + 1), "heartRate": 140} for i in range(3)]
+    r = review.review(parkrun_day(settings), {"km": 3.0, "seconds": 1200}, {"splits": sp, "laps": []},
+                      settings["paces"])
+    assert r["five_k"] is None and r["verdict"] == "neutral"

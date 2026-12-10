@@ -6,7 +6,7 @@ Paces are seconds per km. Nothing here is stored; reviews are recomputed like th
 """
 import math
 
-from .pace_engine import fmt_pace
+from .pace_engine import close_km, fmt_pace, fmt_time
 from .sessions import flatten, pace_s
 
 ON_PACE_S = 10  # a rep within 10 s/km of target counts as on pace (the watch's hard band)
@@ -131,6 +131,30 @@ def _strides(workout: dict, run: dict, detail: dict, paces: dict, out: dict) -> 
     return out
 
 
+PARKRUN_KM = 5
+
+
+def five_k_seconds(run: dict, sp: list[dict]) -> int | None:
+    """A parkrun's 5 km time: the run itself when it is about 5 km (a parkrun recorded on its own), else the
+    fastest 5 full km splits in a row, else None."""
+    if run.get("km") and close_km(run["km"], PARKRUN_KM):
+        return round(run["seconds"])
+    full = [s["pace"] * s["km"] for s in sp if s["km"] >= 0.95]
+    windows = [sum(full[i:i + PARKRUN_KM]) for i in range(len(full) - PARKRUN_KM + 1)]
+    return round(min(windows)) if windows else None
+
+
+def _parkrun(run: dict, sp: list[dict], out: dict) -> dict:
+    out["five_k"] = five = five_k_seconds(run, sp)
+    if five is None:
+        out["headline"] = f"parkrun day done: {run['km']:.1f} km." if run.get("km") else "parkrun day done."
+        out["note"] = "No 5 km in it to time. Log the time under Your paces if you have it."
+        return out
+    out["headline"] = f"5 km in {fmt_time(five)[2:] if five < 3600 else fmt_time(five)}."
+    out["verdict"] = "good"
+    return out
+
+
 def review(workout: dict, run: dict, detail: dict, paces: dict) -> dict:
     sp = splits(detail.get("splits") or [])
     d = drift(sp)
@@ -139,6 +163,8 @@ def review(workout: dict, run: dict, detail: dict, paces: dict) -> dict:
     out = {"splits": sp, "drift": d, "reps": [], "note": "", "verdict": "neutral", "headline": "", "mp_on": None,
            "form": False}
 
+    if workout["type"] == "parkrun":
+        return _parkrun(run, sp, out)
     if workout["type"] == "strides":
         return _strides(workout, run, detail, paces, out)
     if "steps" in workout:

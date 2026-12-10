@@ -87,3 +87,22 @@ def test_moved_parkrun_keeps_its_steps():
     _, weeks = view.build_view(facts(moves=mv), date(2026, 12, 30))
     p = next(x for x in weeks[10]["workouts"] if x.get("orig_date") == date(2027, 1, 2))
     assert p["type"] == "parkrun" and p["date"] == date(2027, 1, 1) and p["steps"][1]["km"] == 5
+
+
+def test_parkrun_card_has_the_time_that_unlocks_goal_pace():
+    res = [{"date": "2026-12-05", "km": 5.0, "seconds": 1610}]
+    goals = [{"date": "2026-12-05", "goal_time": "4:13:00"}]
+    t = date(2026, 12, 31)
+    s, weeks = view.build_view(facts(results=res, goals=goals), t)
+    p = view.dashboard(s, weeks, t, res, None)
+    assert p["next_run"]["type"] == "parkrun" and p["unlock"] == s["result"]["unlock"] == 1591
+
+
+def test_a_parkrun_without_a_logged_result_offers_one():
+    t = date(2027, 1, 2)
+    run = {"km": 5.0, "seconds": 1580, "hr": [160], "main": {"id": 7, "km": 5.0, "seconds": 1580}}
+    s, weeks = view.build_view(facts(actual={"2027-01-02": run}, details={7: {"splits": [], "laps": []}}), t)
+    p = view.dashboard(s, weeks, t, [], None)
+    assert p["last_run"]["review"]["five_k"] == 1580 and p["offer_result"] == {"date": "2027-01-02", "seconds": 1580}
+    p = view.dashboard(s, weeks, t, [{"date": "2027-01-02", "km": 5.0, "seconds": 1580}], None)
+    assert p["offer_result"] is None

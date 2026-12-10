@@ -43,6 +43,7 @@ def _clear():
     db.init()
     with db.conn() as c:
         c.execute("DELETE FROM results")
+        c.execute("DELETE FROM goals")
 
 
 @pytest.fixture
@@ -115,3 +116,11 @@ def test_the_page_says_what_result_lifts_marathon_pace(client, monkeypatch):
     r = s["result"]
     page = client.get("/").text
     assert f"A 5 km in {r['unlock'] // 60}:{r['unlock'] % 60:02d} or quicker moves it to goal pace" in page
+
+
+def test_parkrun_card_shows_the_time_to_beat(client, monkeypatch):
+    db.save_result("2026-12-05", 5.0, 1610)
+    db.save_goal("2026-12-05", "4:13:00")
+    monkeypatch.setattr(main, "today", lambda: date(2026, 12, 31))
+    page = client.get("/").text
+    assert "parkrun" in page and "or quicker brings marathon pace to goal pace" in page

@@ -204,6 +204,7 @@
   {{ ui.band_bar(next_run, paces, "reveal") }}
   {{ ui.key_for(next_run, paces) }}
   <p class="note">{{ next_run.note }}</p>
+  {% if next_run.type == 'parkrun' %}<p class="note">{% if unlock %}{{ unlock|clock }} or quicker brings marathon pace to goal pace.{% elif s.result %}Your goal pace is already in reach: run it as a check.{% else %}Log the time afterwards and your paces follow it.{% endif %}</p>{% endif %}
   {% if next_run.fuel %}<p class="fuel">{{ next_run.fuel }}</p>{% endif %}
   {% if next_run.actual_km is not none %}
   <p class="done-line">Done: {{ next_run.actual_km|km }} km at {{ next_run.actual_pace|pace }}/km{% if next_run.compliance is not none %}, {{ next_run.compliance }}% of plan{% endif %}.</p>
@@ -257,6 +258,8 @@
     </ol>
     {% endif %}
     {% if r.note %}<p class="mute">{{ r.note }}</p>{% endif %}
+    {% if offer_result %}<form method="post" action="/result"><input type="hidden" name="date" value="{{ offer_result.date }}"><input type="hidden" name="km" value="5"><input type="hidden" name="time" value="{{ offer_result.seconds|clock }}">
+      <button type="submit" class="button quiet">Log {{ offer_result.seconds|clock }} as a result</button></form>{% endif %}
     {% if r.drift is not none %}<p class="mute small">Heart-rate drift {{ r.drift }}% (second half against first; under 5% is steady).</p>{% endif %}
   </div>
   {% if r.splits %}

@@ -490,11 +490,14 @@ def dashboard(s: dict, weeks: list[dict], t: date, results: list[dict], token_ex
     prev_week = weeks[upcoming["week"] - 2] if upcoming and upcoming["week"] > 1 else None
     strength_sessions = [x for w in weeks for x in w.get("strength", []) if x["date"] == t and not x.get("skipped")]
     left = (token_expires - t).days if token_expires else None
+    last = last_run(weeks, t)
     return {
         "s": s, "today": t, "race_day": race_date(s), "days_left": (race_date(s) - t).days,
         "paces": s["paces"], "goal": s["goal_time"], "injured_side": s["injured_side"],
         "week": upcoming, "prev_week": prev_week,
-        "next_run": next_run(weeks, t), "last_run": last_run(weeks, t),
+        "next_run": next_run(weeks, t), "last_run": last,
+        "unlock": (s.get("result") or {}).get("unlock"),  # the 5 km time that brings MP to goal pace
+        "offer_result": offer_result(last, results),
         "strength_session": strength_sessions[0] if strength_sessions else None,  # two only after a Move anyway
         "strength_sessions": strength_sessions,
         "snack_today": (upcoming or {}).get("snack", {}).get(t),
@@ -521,6 +524,15 @@ def next_run(weeks: list[dict], t: date) -> dict | None:
         return None
     return max((wo for w in weeks for wo in w["workouts"]
                 if wo["date"] == first["date"] and wo["km"] > 0 and not wo.get("skipped")), key=lambda wo: wo["km"])
+
+
+def offer_result(run: dict | None, results: list[dict]) -> dict | None:
+    """A reviewed parkrun's 5 km time to log as a result, unless that day already has one."""
+    five = ((run or {}).get("review") or {}).get("five_k")
+    if not five or run["type"] != "parkrun":
+        return None
+    day = run["date"].isoformat()
+    return None if any(r["date"] == day for r in results) else {"date": day, "seconds": five}
 
 
 def last_run(weeks: list[dict], t: date) -> dict | None:
