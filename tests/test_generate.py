@@ -21,8 +21,9 @@ def test_week_totals_match(settings, over):
     weeks, vols = build(settings, over)
     for w, v in zip(weeks, vols):
         assert abs(sum(x["km"] for x in w["workouts"]) - w["target_km"]) < 0.05
+        added = sum(x["km"] if x.get("extra") else x.get("added_km", 0) for x in w["workouts"])
         if v["phase"] != "Race week":
-            assert abs(w["target_km"] - v["km"]) <= 0.5, (w["week"], w["target_km"], v["km"])
+            assert abs(w["target_km"] - added - v["km"]) <= 0.5, (w["week"], w["target_km"], v["km"])
 
 
 @pytest.mark.parametrize("over", VARIANTS)
@@ -37,7 +38,7 @@ def test_easy_floor(settings, over):
         rest = v["km"] - v["long"]
         floor_base = 6 if v["phase"] in ("Build", "Peak") else 5
         for x in w["workouts"]:
-            if x["type"] == "easy":
+            if x["type"] == "easy" and not x.get("extra"):  # extra runs are sized by their own setting
                 share = rest * weights[x["day"].lower()] / sum(weights.values())
                 # within one 0.5 km rounding step
                 assert x["km"] >= min(floor_base, share) - 0.5, (w["week"], x["day"], x["km"])
@@ -137,3 +138,22 @@ def test_strength_block_counts_cutbacks(settings):
 def test_ankle_defaults(settings):
     assert settings["ankle_days"] == ["mon", "wed", "fri", "sat"]
     assert settings["injured_side"] == "right"
+
+
+def test_friday_run_from_week_12(settings):
+    weeks = generate(settings, TODAY)
+    fri = lambda w: [x for x in w["workouts"] if x["date"].weekday() == 4]
+    assert all(not fri(w) for w in weeks[:11])
+    assert [x["km"] for x in fri(weeks[11])] == [3] and fri(weeks[11])[0]["type"] == "easy"  # first week eases in
+    assert fri(weeks[12])[0]["km"] == 5
+    assert fri(weeks[14])[0]["km"] == 4  # week 15 cutback
+    assert fri(weeks[18])[0]["km"] == 4  # week 19 taper
+    assert not fri(weeks[20])  # race week
+
+
+def test_friday_run_is_on_top(settings):
+    plain = generate({**settings, "extra_runs": []}, TODAY)
+    extra = generate(settings, TODAY)
+    for a, b in zip(plain[11:18], extra[11:18]):
+        assert b["target_km"] == a["target_km"] + (3 if a["week"] == 12 else 4 if a["phase"] == "Cutback" else 5)
+        assert [x["km"] for x in a["workouts"]] == [x["km"] for x in b["workouts"] if not x.get("extra")]

@@ -161,6 +161,14 @@ def generate(s: dict, today: date) -> list[dict]:
             else:
                 wk = _w(day, "easy", km_by_day[d], "easy", EASY_NOTE)
             workouts.append(wk)
+        for x in s.get("extra_runs") or []:
+            day = monday + timedelta(days=DAYS.index(x["day"]))
+            first = x.get("from_week", 1)
+            km = _extra_km(v["phase"], x["km"], i + 1 == first)
+            if i + 1 >= first and km > 0 and day < race:
+                wk = _w(day, "easy", km, "easy", EASY_NOTE)
+                wk["extra"] = True
+                workouts.append(wk)
         lday = monday + timedelta(days=DAYS.index(long_day))
         if is_race_week:
             workouts.append(_w(race, "race", 42.195, "marathon", f"{s['race_name']}. Start at goal pace or a touch slower."))
@@ -238,6 +246,16 @@ def _size_mid_week(v, i, s, days, quality_day, weights, total_w, rest, is_race_w
             out[d] = _half((rest - out.get(quality_day, 0)) * weights[d] / easy_w)
         assigned += out[d]
     return out, sess
+
+
+def _extra_km(phase: str, km: float, first: bool = False) -> float:
+    """An extra run's km in a phase: in full in Build and Peak, at most 4 in Cutback and Taper, none in race week.
+    Its first week is at most 3 km, so the week stays inside the missed-week guard's 15% step (volume_caps)."""
+    if phase == "Race week":
+        return 0
+    if first:
+        km = min(3, km)
+    return min(4, km) if phase in ("Cutback", "Taper") else km
 
 
 def _w(day: date, kind: str, km: float, pace: str, note: str) -> dict:

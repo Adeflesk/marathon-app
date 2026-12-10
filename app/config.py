@@ -51,6 +51,9 @@ DEFAULTS = {
     "run_days": {"mon": "easy", "wed": "quality", "sat": "easy", "sun": "long"},
     # Which weekday each strength session falls on.
     "strength_days": {"B": "tue", "A": "thu"},
+    # Short easy runs on top of the week's km, from a plan week on. With four runs a week the long run is about half
+    # the week; a Friday run adds easy volume without touching it. Cutback and taper weeks run 4 km, race week none.
+    "extra_runs": [{"day": "fri", "km": 5, "from_week": 12}],
     # Days for the ankle routine, and which ankle is injured.
     "ankle_days": ["mon", "wed", "fri", "sat"],
     "injured_side": "right",
@@ -61,7 +64,7 @@ DEFAULTS = {
 }
 
 
-REPLACE_KEYS = {"run_days", "ankle_days"}  # a custom value replaces the default, not merges
+REPLACE_KEYS = {"run_days", "ankle_days", "extra_runs"}  # a custom value replaces the default, not merges
 
 
 def load_settings() -> dict:
