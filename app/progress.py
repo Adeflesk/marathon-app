@@ -355,6 +355,9 @@ def _summary(w: dict, weeks: list[dict], s: dict, st: dict, results: list[dict])
     easy = [wo for wo in ran if wo["type"] == "easy" and wo.get("actual_pace")]
     easy_km = sum(wo["actual_km"] for wo in easy)
     easy_pace = sum(wo["actual_pace"] * wo["actual_km"] for wo in easy) / easy_km if easy_km else None
+    # each run against the easy pace in force when it was run, so a later result doesn't re-judge the week
+    easy_ref = sum((wo.get("paces") or s["paces"])["easy"] * wo["actual_km"] for wo in easy) / easy_km \
+        if easy_km else None
     long = next((wo for wo in ran if wo["type"] == "long"), None)
     drift = (long.get("review") or {}).get("drift") if long else None
     next_n = w["week"] + 1
@@ -364,7 +367,7 @@ def _summary(w: dict, weeks: list[dict], s: dict, st: dict, results: list[dict])
          "Ankle first: stop any exercise that takes the ankle above 3 out of 10, and keep up the morning check."),
         (bool(nxt and (nxt.get("guard") or {}).get("why") == "hold"),
          "Ease back in: the plan holds next week's volume, so just get the runs done."),
-        (easy_pace is not None and easy_pace < s["paces"]["easy"] - EASY_QUICK,
+        (easy_pace is not None and easy_pace < easy_ref - EASY_QUICK,
          f"Keep easy runs at {_pace(s['paces']['easy'])}/km or slower: they averaged {_pace(easy_pace or 0)}/km."),
         (drift is not None and drift >= DRIFT_WARN,
          f"Start the long run slower: heart rate drifted {drift}%."),

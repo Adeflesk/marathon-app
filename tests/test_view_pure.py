@@ -106,3 +106,56 @@ def test_a_parkrun_without_a_logged_result_offers_one():
     assert p["last_run"]["review"]["five_k"] == 1580 and p["offer_result"] == {"date": "2027-01-02", "seconds": 1580}
     p = view.dashboard(s, weeks, t, [{"date": "2027-01-02", "km": 5.0, "seconds": 1580}], None)
     assert p["offer_result"] is None
+
+
+RESULT_5DEC = [{"date": "2026-12-05", "km": 5.0, "seconds": 1610}]
+
+
+def test_past_runs_keep_their_paces():
+    s, weeks = view.build_view(facts(results=RESULT_5DEC), date(2026, 12, 8))
+    before = next(x for x in weeks[6]["workouts"] if x["date"] == date(2026, 12, 2))
+    after = next(x for x in weeks[7]["workouts"] if x["date"] == date(2026, 12, 9))
+    assert before["paces"] == load_settings()["paces"]
+    assert after["paces"] == s["paces"] != before["paces"]
+
+
+def test_review_uses_the_runs_own_paces():
+    # Mon 30 Nov, 6 km at 6:15/km: fine against the settings' paces (MP 5:41 + 20 = 6:01), while the paces
+    # from the 5 Dec result (MP 6:05 + 20 = 6:25) would call it too quick
+    sp = [{"distance": float(i), "seconds": 375 * i, "heartRate": 140} for i in range(1, 7)]
+    run = {"km": 6.0, "seconds": 2250, "hr": [140], "main": {"id": 3, "km": 6.0, "seconds": 2250}}
+    f = facts(results=RESULT_5DEC, actual={"2026-11-30": run}, details={3: {"splits": sp, "laps": []}})
+    s, weeks = view.build_view(f, date(2026, 12, 8))
+    assert s["paces"]["marathon"] + 20 > 375  # today's paces would flag it
+    mon = next(x for x in weeks[6]["workouts"] if x["date"] == date(2026, 11, 30))
+    assert mon["review"]["verdict"] == "good"
+
+
+def test_paces_on_uses_latest_result_on_or_before():
+    res = [{"date": "2026-10-01", "km": 5.0, "seconds": 1700},  # before plan_start
+           {"date": "2026-12-05", "km": 5.0, "seconds": 1610}]
+    s = load_settings()
+    assert view.paces_on(s, [], res, date(2026, 12, 6)) == view.paces_on(s, [], res[1:], date(2026, 12, 6))
+    assert view.paces_on(s, [], res, date(2026, 12, 4)) == view.paces_on(s, [], res[:1], date(2026, 12, 4))
+    assert view.paces_on(s, [], res, date(2026, 9, 1)) == s["paces"]
+    assert s == load_settings()  # left as it was
+
+
+def test_past_session_notes_name_their_own_paces():
+    from app.sessions import describe
+    s, weeks = view.build_view(facts(results=RESULT_5DEC), date(2026, 12, 8))
+    wed = next(x for x in weeks[6]["workouts"] if x["date"] == date(2026, 12, 2))
+    assert wed["note"] == describe(wed["steps"], load_settings()["paces"]) != describe(wed["steps"], s["paces"])
+
+
+def test_a_past_weeks_easy_runs_are_judged_at_that_weeks_easy_pace():
+    from app import progress
+    # week 6: Mon 23 Nov and Sat 28 Nov easy at 6:55/km, slower than the settings' easy pace (6:45) less 10 s,
+    # but quicker than the easy pace after the 5 Dec result (7:24) less 10 s
+    run = lambda rid: {"km": 5.5, "seconds": round(5.5 * 415), "hr": [130],
+                       "main": {"id": rid, "km": 5.5, "seconds": round(5.5 * 415)}}
+    t = date(2026, 12, 8)
+    s, weeks = view.build_view(facts(results=RESULT_5DEC, actual={"2026-11-23": run(1), "2026-11-28": run(2)}), t)
+    assert s["paces"]["easy"] - 10 > 415
+    w6 = next(x for x in progress.summaries(weeks, s, weeks[0]["ankle_state"], RESULT_5DEC, t) if x["week"] == 6)
+    assert "Keep easy runs" not in w6["next"]

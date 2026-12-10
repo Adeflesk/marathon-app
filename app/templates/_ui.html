@@ -10,12 +10,12 @@
 
 {% macro band_bar(w, paces, extra="") -%}
 <div class="band {{ extra }}" role="img" aria-label="{{ w.note }}">
-  {%- for s in band(w, paces) %}<i class="e-{{ s.effort }}" style="flex-grow: {{ '%.4f'|format(s.frac) }}"></i>{% endfor -%}
+  {%- for s in band(w, w.paces or paces) %}<i class="e-{{ s.effort }}" style="flex-grow: {{ '%.4f'|format(s.frac) }}"></i>{% endfor -%}
 </div>
 {%- endmacro %}
 
 {% macro key_for(w, paces) -%}
-{% set efforts = band(w, paces) | map(attribute="effort") | unique | list %}
+{% set efforts = band(w, w.paces or paces) | map(attribute="effort") | unique | list %}
 <p class="key">
   {%- if "easy" in efforts %}<span class="k-easy">Easy</span>{% endif %}
   {%- if "steady" in efforts %}<span class="k-steady">Marathon pace</span>{% endif %}

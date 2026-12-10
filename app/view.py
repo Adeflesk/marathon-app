@@ -14,7 +14,7 @@ from . import ankle, db, fuel, garmin_api, moves, progress, progression, recover
 from .config import load_settings, race_date
 from .pace_engine import LONG_VS_MP, MP_GAP, from_result, parse_time
 from .plan import DAYS, EASY_NOTE, _half, feedback_factor, generate, volume_caps
-from .sessions import drop_rep, scale_session
+from .sessions import describe, drop_rep, scale_session
 
 GOAL_SETTINGS = "settings"  # a stored goal meaning "back to whatever settings.json says"
 SESSIONS = {"run", "A", "B"}  # what a move can apply to: a run, or strength session A or B
@@ -111,6 +111,14 @@ def apply_result(s: dict, t: date, results: list[dict]) -> None:
                            s.get("long_vs_mp", LONG_VS_MP))
         s["paces"] = read["paces"]
         s["result"] = {**latest, **read}
+
+
+def paces_on(settings: dict, goals: list[dict], results: list[dict], day: date) -> dict:
+    """The paces in force on `day`: the settings with the goals and the latest result on or before it applied."""
+    s = copy.deepcopy(settings)
+    apply_goal(s, day, goals)
+    apply_result(s, day, results)
+    return s["paces"]
 
 
 def volume_guard(weeks: list[dict], actual: dict, checkins: dict, t: date, base: float,
@@ -241,6 +249,17 @@ def join_actuals(weeks: list[dict], s: dict, f: Facts, t: date, st: dict, moved:
     planned: dict[date, float] = {}
     lead: dict[date, dict] = {}
     seen: dict[date, int] = {}
+    in_force: dict[tuple, dict] = {}  # paces by (goals so far, latest result): only a few states over a plan
+
+    def paces_for(day: date) -> dict:
+        if day >= t:  # today and the weeks ahead follow today's paces
+            return s["paces"]
+        key = (sum(g["date"] <= day.isoformat() for g in f.goals),
+               next((r["date"] for r in reversed(f.results) if r["date"] <= day.isoformat()), None))
+        if key not in in_force:
+            in_force[key] = paces_on(f.settings, f.goals, f.results, day)
+        return in_force[key]
+
     for wo in (wo for w in weeks for wo in w["workouts"] if not wo.get("skipped")):
         wo["fit_n"] = seen.get(wo["date"], 0)  # its index for /workout/{day}.fit?n=
         seen[wo["date"]] = wo["fit_n"] + 1
@@ -256,8 +275,11 @@ def join_actuals(weeks: list[dict], s: dict, f: Facts, t: date, st: dict, moved:
             wo["actual_pace"] = (a["seconds"] / a["km"]) if a and a["km"] else None
             wo["compliance"] = round(100 * a["km"] / day_km) if a and day_km else None
             wo["past"] = wo["date"] < t
+            wo["paces"] = paces_for(wo["date"])  # a past run is judged, and shown, at the paces it was run at
+            if "steps" in wo and wo["paces"] is not s["paces"]:
+                wo["note"] = describe(wo["steps"], wo["paces"])
             detail = f.details.get(a["main"]["id"]) if a and lead.get(wo["date"]) is wo else None
-            wo["review"] = review.review(wo, a["main"], detail, s["paces"]) if detail else None
+            wo["review"] = review.review(wo, a["main"], detail, wo["paces"]) if detail else None
         w["target_km"] = round(sum(wo["km"] for wo in w["workouts"] if not wo.get("skipped")), 1)
         for i in range(7):
             d = (w["start"] + timedelta(days=i)).isoformat()
