@@ -12,7 +12,7 @@ from math import gcd
 
 from . import ankle, db, fuel, garmin_api, moves, progress, progression, recovery, review, strength
 from .config import load_settings, race_date
-from .pace_engine import LONG_VS_MP, MP_GAP, from_result, parse_time
+from .pace_engine import LONG_VS_MP, MP_GAP, close_km, from_result, parse_time
 from .plan import DAYS, EASY_NOTE, _half, feedback_factor, generate, volume_caps
 from .sessions import describe, drop_rep, scale_session
 
@@ -48,7 +48,7 @@ def load_facts() -> Facts:
     return Facts(
         settings=load_settings(),
         actual=actual,
-        details=db.run_details([a["main"]["id"] for a in actual.values()]),
+        details=db.run_details([r["id"] for a in actual.values() for r in a["runs"]]),
         checkins=db.checkins(),
         moves=db.moves(),
         goals=db.goals(),
@@ -249,6 +249,9 @@ def join_actuals(weeks: list[dict], s: dict, f: Facts, t: date, st: dict, moved:
     planned: dict[date, float] = {}
     lead: dict[date, dict] = {}
     seen: dict[date, int] = {}
+    by_day: dict[str, list[dict]] = {}  # logged results by date
+    for r in f.results:
+        by_day.setdefault(r["date"], []).append(r)
     in_force: dict[tuple, dict] = {}  # paces by (goals so far, latest result): only a few states over a plan
 
     def paces_for(day: date) -> dict:
@@ -278,8 +281,10 @@ def join_actuals(weeks: list[dict], s: dict, f: Facts, t: date, st: dict, moved:
             wo["paces"] = paces_for(wo["date"])  # a past run is judged, and shown, at the paces it was run at
             if "steps" in wo and wo["paces"] is not s["paces"]:
                 wo["note"] = describe(wo["steps"], wo["paces"])
-            detail = f.details.get(a["main"]["id"]) if a and lead.get(wo["date"]) is wo else None
-            wo["review"] = review.review(wo, a["main"], detail, wo["paces"]) if detail else None
+            run, match = review_run(a, by_day.get(wo["date"].isoformat(), []), wo["type"]) if a else (None, None)
+            wo["result_run"] = {"km": match["km"], "seconds": match["seconds"]} if match else None
+            detail = f.details.get(run["id"]) if run and lead.get(wo["date"]) is wo else None
+            wo["review"] = review.review(wo, run, detail, wo["paces"]) if detail else None
         w["target_km"] = round(sum(wo["km"] for wo in w["workouts"] if not wo.get("skipped")), 1)
         for i in range(7):
             d = (w["start"] + timedelta(days=i)).isoformat()
@@ -546,6 +551,19 @@ def next_run(weeks: list[dict], t: date) -> dict | None:
         return None
     return max((wo for w in weeks for wo in w["workouts"]
                 if wo["date"] == first["date"] and wo["km"] > 0 and not wo.get("skipped")), key=lambda wo: wo["km"])
+
+
+def review_run(day: dict, results_today: list[dict], kind: str) -> tuple[dict | None, dict | None]:
+    """(The run to review against the planned workout, the run that matches a logged result), for one day's actual.
+
+    A parkrun day reviews the result's run, else a run of about 5 km, else the longest. Any other day reviews the
+    longest run that isn't the result's, so a 5 km logged as a result is never judged as the easy run."""
+    runs = day.get("runs") or [day["main"]]
+    match = next((r for r in runs for res in results_today if close_km(r["km"], res["km"])), None)
+    if kind == "parkrun":
+        five = next((r for r in runs if close_km(r["km"], review.PARKRUN_KM)), None)
+        return match or five or runs[0], match
+    return next((r for r in runs if r is not match), None), match
 
 
 def offer_result(run: dict | None, results: list[dict]) -> dict | None:

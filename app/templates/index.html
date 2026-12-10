@@ -249,6 +249,7 @@
   <p class="mute">{{ last_run.date.strftime('%A %-d %B') }}: {{ ui.TYPE_NAMES.get(last_run.type, last_run.type)|lower }}, {{ last_run.actual_km|km }} km at {{ last_run.actual_pace|pace }}/km.</p>
   <div class="review v-{{ r.verdict }} stack">
     <p class="headline">{{ r.headline }}</p>
+    {% if last_run.result_run and last_run.type != 'parkrun' %}<p class="mute">{{ last_run.result_run.km|km }} km in {{ last_run.result_run.seconds|clock }}, logged as a result.</p>{% endif %}
     {% if r.reps %}
     <ol class="reps" aria-label="{{ 'Strides' if last_run.type == 'strides' else 'Reps' }}">
       {% for x in r.reps %}
@@ -303,6 +304,7 @@
         </small>
       </span>
       {% if w.review %}<span class="verdict v-{{ w.review.verdict }}">{{ w.review.headline }}</span>{% endif %}
+      {% if w.result_run and w.type != 'parkrun' %}<span class="small mute">{{ w.result_run.km|km }} km in {{ w.result_run.seconds|clock }}, logged as a result.</span>{% endif %}
       {% if w.fuel and not w.skipped %}<span class="fuel small mute">{{ w.fuel }}
         {%- if w.actual_km is not none %}
         <form method="post" action="/fuel" class="inline"><input type="hidden" name="date" value="{{ w.date.isoformat() }}">

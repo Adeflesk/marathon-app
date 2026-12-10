@@ -168,17 +168,21 @@ def init() -> None:
 
 
 def actual_by_date() -> dict[str, dict]:
-    """Synced runs summed by ISO date: {"km", "seconds", "hr": [avg HRs], "main": the day's longest run}."""
+    """Synced runs summed by ISO date: {"km", "seconds", "hr": [avg HRs], "main": the day's longest run,
+    "runs": every run, longest first, as {"id", "km", "seconds"}}."""
     out: dict[str, dict] = {}
     with conn() as c:
         for r in c.execute("SELECT id, date, km, seconds, avg_hr FROM activities"):
-            d = out.setdefault(r["date"], {"km": 0.0, "seconds": 0, "hr": [], "main": None})
+            d = out.setdefault(r["date"], {"km": 0.0, "seconds": 0, "hr": [], "main": None, "runs": []})
             d["km"] += r["km"]
             d["seconds"] += r["seconds"]
             if r["avg_hr"]:
                 d["hr"].append(r["avg_hr"])
             if d["main"] is None or r["km"] > d["main"]["km"]:  # the day's longest run gets the review
                 d["main"] = {"id": r["id"], "km": r["km"], "seconds": r["seconds"]}
+            d["runs"].append({"id": r["id"], "km": r["km"], "seconds": r["seconds"]})
+    for d in out.values():
+        d["runs"].sort(key=lambda r: -r["km"])
     return out
 
 
