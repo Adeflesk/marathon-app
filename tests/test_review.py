@@ -236,3 +236,18 @@ def test_parkrun_review_without_5_km_says_so(settings):
     r = review.review(parkrun_day(settings), {"km": 3.0, "seconds": 1200}, {"splits": sp, "laps": []},
                       settings["paces"])
     assert r["five_k"] is None and r["verdict"] == "neutral"
+
+
+def test_parkrun_review_reads_the_5_km_lap_of_a_whole_morning(settings):
+    # one recording: 1.5 km warm-up at 6:45, 5 km at 5:20, 2 km at 6:45; the 5 km lap is 1600 s, while whole-km
+    # splits would mix in half a km of warm-up
+    segs = [(1.5, 405), (5.0, 320), (2.0, 405)]
+    laps, d, s = [], 0.0, 0.0
+    for km, pace in segs:
+        d, s = d + km, s + km * pace
+        laps.append({"endDistance": d, "endDuration": s, "lapType": None})
+    pace_at = lambda x: sum(min(max(x - a, 0), km) * p for (km, p), a in zip(segs, (0, 1.5, 6.5)))
+    sp = [{"distance": float(i), "seconds": pace_at(i), "heartRate": 150} for i in range(1, 9)]
+    r = review.review(parkrun_day(settings), {"km": 8.5, "seconds": s}, {"splits": sp, "laps": laps},
+                      settings["paces"])
+    assert r["five_k"] == 1600

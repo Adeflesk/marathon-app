@@ -134,18 +134,22 @@ def _strides(workout: dict, run: dict, detail: dict, paces: dict, out: dict) -> 
 PARKRUN_KM = 5
 
 
-def five_k_seconds(run: dict, sp: list[dict]) -> int | None:
-    """A parkrun's 5 km time: the run itself when it is about 5 km (a parkrun recorded on its own), else the
-    fastest 5 full km splits in a row, else None."""
+def five_k_seconds(run: dict, sp: list[dict], laps: list[dict] = ()) -> int | None:
+    """A parkrun's 5 km time: the run itself when it is about 5 km (a parkrun recorded on its own), else its
+    fastest lap of about 5 km (the watch workout's 5 km step), else the fastest 5 full km splits in a row (which
+    can include a little warm-up), else None."""
     if run.get("km") and close_km(run["km"], PARKRUN_KM):
         return round(run["seconds"])
+    five = [lap["seconds"] for lap in _laps(list(laps)) if close_km(lap["km"], PARKRUN_KM)]
+    if five:
+        return round(min(five))
     full = [s["pace"] * s["km"] for s in sp if s["km"] >= 0.95]
     windows = [sum(full[i:i + PARKRUN_KM]) for i in range(len(full) - PARKRUN_KM + 1)]
     return round(min(windows)) if windows else None
 
 
-def _parkrun(run: dict, sp: list[dict], out: dict) -> dict:
-    out["five_k"] = five = five_k_seconds(run, sp)
+def _parkrun(run: dict, sp: list[dict], laps: list[dict], out: dict) -> dict:
+    out["five_k"] = five = five_k_seconds(run, sp, laps)
     if five is None:
         out["headline"] = f"parkrun day done: {run['km']:.1f} km." if run.get("km") else "parkrun day done."
         out["note"] = "No 5 km in it to time. Log the time under Your paces if you have it."
@@ -164,7 +168,7 @@ def review(workout: dict, run: dict, detail: dict, paces: dict) -> dict:
            "form": False}
 
     if workout["type"] == "parkrun":
-        return _parkrun(run, sp, out)
+        return _parkrun(run, sp, detail.get("laps") or [], out)
     if workout["type"] == "strides":
         return _strides(workout, run, detail, paces, out)
     if "steps" in workout:

@@ -5,21 +5,9 @@ from datetime import date
 from fastapi.testclient import TestClient
 
 from app import db, main, view
-from tests.test_view_pure import facts
+from tests.test_view_pure import day, facts, splits
 
 RESULT = [{"date": "2026-12-05", "km": 5.0, "seconds": 1610}]
-
-
-def splits(km: int, pace: int) -> dict:
-    return {"splits": [{"distance": float(i), "seconds": pace * i, "heartRate": 140} for i in range(1, km + 1)],
-            "laps": []}
-
-
-def day(*runs) -> dict:
-    """An actual_by_date day from (id, km, seconds) runs."""
-    rs = sorted(({"id": i, "km": k, "seconds": s} for i, k, s in runs), key=lambda r: -r["km"])
-    return {"km": sum(r["km"] for r in rs), "seconds": sum(r["seconds"] for r in rs), "hr": [], "main": rs[0],
-            "runs": rs}
 
 
 def saturday(actual, details, results=RESULT, t=date(2026, 12, 8)):
@@ -81,4 +69,22 @@ def test_page_shows_the_result_line(monkeypatch):
     finally:
         with db.conn() as c:
             for tbl in ("activities", "run_details", "results"):
+                c.execute(f"DELETE FROM {tbl}")
+
+
+def test_page_offers_the_parkrun_time(monkeypatch):
+    db.init()
+    with db.conn() as c:
+        for tbl in ("activities", "run_details", "results"):
+            c.execute(f"DELETE FROM {tbl}")
+        c.execute("INSERT INTO activities VALUES (1, '2027-01-02', 5.0, 1580, 165)")
+        c.execute("INSERT INTO run_details VALUES (1, ?, '[]')", (json.dumps(splits(5, 316)["splits"]),))
+    monkeypatch.setattr(main, "today", lambda: date(2027, 1, 3))
+    try:
+        with TestClient(main.app) as client:
+            page = client.get("/").text
+        assert "Log 26:20 as a result" in page and 'name="time" value="26:20"' in page
+    finally:
+        with db.conn() as c:
+            for tbl in ("activities", "run_details"):
                 c.execute(f"DELETE FROM {tbl}")

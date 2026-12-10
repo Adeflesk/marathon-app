@@ -242,6 +242,14 @@
 {% if tests_due %}{{ sx.test_card(today, tests, injured_side) }}{% endif %}
 {% if snack_today %}{{ sx.snack_card(snack_today) }}{% endif %}
 
+{% if offer_result %}
+<section class="stack" aria-labelledby="parkrun-h">
+  <h2 id="parkrun-h">parkrun, {{ offer_result.date|longdate }}</h2>
+  <p>5 km in <strong>{{ offer_result.seconds|clock }}</strong>. Log it and your paces follow it.</p>
+  <form method="post" action="/result"><input type="hidden" name="date" value="{{ offer_result.date }}"><input type="hidden" name="km" value="5"><input type="hidden" name="time" value="{{ offer_result.seconds|clock }}">
+    <button type="submit" class="button quiet">Log {{ offer_result.seconds|clock }} as a result</button></form>
+</section>
+{% endif %}
 {% if last_run %}
 {% set r = last_run.review %}
 <section class="stack" aria-labelledby="last-h">
@@ -259,8 +267,6 @@
     </ol>
     {% endif %}
     {% if r.note %}<p class="mute">{{ r.note }}</p>{% endif %}
-    {% if offer_result %}<form method="post" action="/result"><input type="hidden" name="date" value="{{ offer_result.date }}"><input type="hidden" name="km" value="5"><input type="hidden" name="time" value="{{ offer_result.seconds|clock }}">
-      <button type="submit" class="button quiet">Log {{ offer_result.seconds|clock }} as a result</button></form>{% endif %}
     {% if r.drift is not none %}<p class="mute small">Heart-rate drift {{ r.drift }}% (second half against first; under 5% is steady).</p>{% endif %}
   </div>
   {% if r.splits %}

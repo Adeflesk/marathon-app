@@ -12,7 +12,7 @@ from math import gcd
 
 from . import ankle, db, fuel, garmin_api, moves, progress, progression, recovery, review, strength
 from .config import load_settings, race_date
-from .pace_engine import LONG_VS_MP, MP_GAP, close_km, from_result, parse_time
+from .pace_engine import LONG_VS_MP, MP_GAP, close_km, from_result, parse_time, riegel
 from .plan import DAYS, EASY_NOTE, _half, feedback_factor, generate, volume_caps
 from .sessions import describe, drop_rep, scale_session
 
@@ -107,8 +107,11 @@ def apply_result(s: dict, t: date, results: list[dict]) -> None:
     """The latest race or time trial on or before `t` sets the paces, with a read of the goal."""
     latest = next((r for r in reversed(results) if r["date"] <= t.isoformat()), None)
     if latest:
-        read = from_result(s["paces"], parse_time(s["goal_time"]), latest["km"], latest["seconds"],
-                           s.get("long_vs_mp", LONG_VS_MP))
+        goal, lvm = parse_time(s["goal_time"]), s.get("long_vs_mp", LONG_VS_MP)
+        read = from_result(s["paces"], goal, latest["km"], latest["seconds"], lvm)
+        # the parkrun card's target is a 5 km time, whatever distance the latest result was
+        read["unlock_5k"] = read["unlock"] if close_km(latest["km"], 5) else \
+            from_result(s["paces"], goal, 5, riegel(latest["seconds"], latest["km"], 5), lvm)["unlock"]
         s["paces"] = read["paces"]
         s["result"] = {**latest, **read}
 
@@ -523,8 +526,8 @@ def dashboard(s: dict, weeks: list[dict], t: date, results: list[dict], token_ex
         "paces": s["paces"], "goal": s["goal_time"], "injured_side": s["injured_side"],
         "week": upcoming, "prev_week": prev_week,
         "next_run": next_run(weeks, t), "last_run": last,
-        "unlock": (s.get("result") or {}).get("unlock"),  # the 5 km time that brings MP to goal pace
-        "offer_result": offer_result(last, results),
+        "unlock": (s.get("result") or {}).get("unlock_5k"),  # the 5 km time that brings MP to goal pace
+        "offer_result": offer_result(weeks, t, results),
         "strength_session": strength_sessions[0] if strength_sessions else None,  # two only after a Move anyway
         "strength_sessions": strength_sessions,
         "snack_today": (upcoming or {}).get("snack", {}).get(t),
@@ -566,13 +569,14 @@ def review_run(day: dict, results_today: list[dict], kind: str) -> tuple[dict | 
     return next((r for r in runs if r is not match), None), match
 
 
-def offer_result(run: dict | None, results: list[dict]) -> dict | None:
-    """A reviewed parkrun's 5 km time to log as a result, unless that day already has one."""
-    five = ((run or {}).get("review") or {}).get("five_k")
-    if not five or run["type"] != "parkrun":
+def offer_result(weeks: list[dict], t: date, results: list[dict]) -> dict | None:
+    """The latest parkrun of the last 7 days with a 5 km time, to log as a result unless that day has one."""
+    runs = [wo for w in weeks for wo in w["workouts"] if wo["type"] == "parkrun" and wo["date"] <= t
+            and (t - wo["date"]).days <= 7 and (wo.get("review") or {}).get("five_k")]
+    if not runs:
         return None
-    day = run["date"].isoformat()
-    return None if any(r["date"] == day for r in results) else {"date": day, "seconds": five}
+    day = runs[-1]["date"].isoformat()
+    return None if any(r["date"] == day for r in results) else {"date": day, "seconds": runs[-1]["review"]["five_k"]}
 
 
 def last_run(weeks: list[dict], t: date) -> dict | None:

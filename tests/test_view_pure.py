@@ -15,6 +15,18 @@ def facts(**over) -> view.Facts:
     return view.Facts(**{**base, **over})
 
 
+def splits(km: int, pace: int) -> dict:
+    return {"splits": [{"distance": float(i), "seconds": pace * i, "heartRate": 140} for i in range(1, km + 1)],
+            "laps": []}
+
+
+def day(*runs) -> dict:
+    """An actual_by_date day from (id, km, seconds) runs."""
+    rs = sorted(({"id": i, "km": k, "seconds": s} for i, k, s in runs), key=lambda r: -r["km"])
+    return {"km": sum(r["km"] for r in rs), "seconds": sum(r["seconds"] for r in rs), "hr": [], "main": rs[0],
+            "runs": rs}
+
+
 def test_builds_without_touching_the_database(monkeypatch):
     def no_db():
         raise AssertionError("build_view opened the database")
@@ -159,3 +171,46 @@ def test_a_past_weeks_easy_runs_are_judged_at_that_weeks_easy_pace():
     assert s["paces"]["easy"] - 10 > 415
     w6 = next(x for x in progress.summaries(weeks, s, weeks[0]["ankle_state"], RESULT_5DEC, t) if x["week"] == 6)
     assert "Keep easy runs" not in w6["next"]
+
+
+def test_parkrun_card_unlock_is_a_5_km_time_after_a_10_km_result():
+    from app.pace_engine import from_result, parse_time, riegel
+    res = [{"date": "2026-12-05", "km": 10.0, "seconds": 3350}]
+    goals = [{"date": "2026-12-05", "goal_time": "4:13:00"}]
+    t = date(2026, 12, 31)
+    s, weeks = view.build_view(facts(results=res, goals=goals), t)
+    p = view.dashboard(s, weeks, t, res, None)
+    base = view.paces_on(load_settings(), goals, [], t)
+    five = from_result(base, parse_time("4:13:00"), 5, riegel(3350, 10, 5), load_settings()["long_vs_mp"])
+    assert p["unlock"] == five["unlock"] and 1400 < p["unlock"] < 1800
+
+
+def test_a_result_run_is_not_an_easy_run_in_the_weekly_summary():
+    from app import progress
+    t = date(2026, 12, 8)
+    f = facts(results=RESULT_5DEC, actual={"2026-12-05": day((1, 5.0, 1610))}, details={1: splits(5, 322)})
+    s, weeks = view.build_view(f, t)
+    w7 = next(x for x in progress.summaries(weeks, s, weeks[0]["ankle_state"], RESULT_5DEC, t) if x["week"] == 7)
+    assert "Keep easy runs" not in w7["next"]
+
+
+def test_the_easy_advice_names_the_pace_it_judged_by():
+    from app import progress
+    # week 6 easy runs at 6:20/km: quick against the settings' 6:45; a fast result on 5 Dec moves today's easy pace
+    run = lambda rid: {"km": 5.5, "seconds": round(5.5 * 380), "hr": [130],
+                       "main": {"id": rid, "km": 5.5, "seconds": round(5.5 * 380)}}
+    res = [{"date": "2026-12-05", "km": 5.0, "seconds": 1260}]
+    t = date(2026, 12, 8)
+    s, weeks = view.build_view(facts(results=res, actual={"2026-11-23": run(1), "2026-11-28": run(2)}), t)
+    assert s["paces"]["easy"] != 405
+    w6 = next(x for x in progress.summaries(weeks, s, weeks[0]["ankle_state"], res, t) if x["week"] == 6)
+    assert "Keep easy runs at 6:45/km or slower" in w6["next"]
+
+
+def test_the_parkrun_result_offer_outlasts_sundays_long_run():
+    t = date(2027, 1, 4)  # Monday: Sunday's long run is the last run now
+    f = facts(actual={"2027-01-02": day((1, 5.0, 1580)), "2027-01-03": day((2, 16.0, 6400))},
+              details={1: splits(5, 316), 2: splits(16, 400)})
+    s, weeks = view.build_view(f, t)
+    p = view.dashboard(s, weeks, t, [], None)
+    assert p["last_run"]["type"] == "long" and p["offer_result"] == {"date": "2027-01-02", "seconds": 1580}
