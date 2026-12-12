@@ -45,14 +45,18 @@ class Facts:
 
 def load_facts() -> Facts:
     actual = db.actual_by_date()
+    settings, results = load_settings(), db.results()
+    # every run on a day with a result or a parkrun (review_run may pick any of them), else the longest
+    either = {r["date"] for r in results} | set(settings.get("parkruns") or [])
+    ids = [r["id"] for d, a in actual.items() for r in (a["runs"] if d in either else [a["main"]])]
     return Facts(
-        settings=load_settings(),
+        settings=settings,
         actual=actual,
-        details=db.run_details([r["id"] for a in actual.values() for r in a["runs"]]),
+        details=db.run_details(ids),
         checkins=db.checkins(),
         moves=db.moves(),
         goals=db.goals(),
-        results=db.results(),
+        results=results,
         logs=db.logs(),
         checks=db.checks(),
         tests=db.tests(),
@@ -301,20 +305,25 @@ def join_actuals(weeks: list[dict], s: dict, f: Facts, t: date, st: dict, moved:
 
 
 def recovery_runs(weeks: list[dict], f: Facts, s: dict) -> list[recovery.Run]:
-    """Every synced day with details, as recovery judges it: its main run's splits and drift, and the kind of run
+    """Every synced day with details, as recovery judges it: the reviewed run's splits and drift, and the kind of run
     planned that day after moves (strides, a session with its review verdict, else easy; unplanned = easy).
     A session without rep laps has no verdict, so it can't confirm or clear anything."""
     lead: dict[date, dict] = {}
     for wo in (wo for w in weeks for wo in w["workouts"] if not wo.get("skipped")):
         if wo["date"] not in lead or wo["km"] > lead[wo["date"]]["km"]:
             lead[wo["date"]] = wo
+    by_day: dict[str, list[dict]] = {}
+    for r in f.results:
+        by_day.setdefault(r["date"], []).append(r)
     out: list[recovery.Run] = []
     for d, a in sorted(f.actual.items()):
-        detail = f.details.get(a["main"]["id"])
-        if not detail:
-            continue
         day = date.fromisoformat(d)
         wo = lead.get(day)
+        # the run the review reads: a race logged as a result is never taken for an easy run
+        run, _ = review_run(a, by_day.get(d, []), wo["type"] if wo else "easy")
+        detail = f.details.get(run["id"]) if run else None
+        if not detail:
+            continue
         sp = review.splits(detail.get("splits") or [])
         kind, verdict = "easy", None
         if wo and wo["type"] == "strides":

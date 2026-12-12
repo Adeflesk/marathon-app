@@ -53,7 +53,7 @@ are persisted. Keep it that way: changing `settings.json` or the generator shoul
     The quality day's session sets its own km (its cool-down fills the day), easy runs keep a floor,
     and the last mid-week run absorbs rounding. Then, on top of the week's km: `extra_runs` (default a Friday
     easy run from week 12, `_extra_km`: full in Build/Peak, ≤ 4 in Cutback/Taper, none in race week, ≤ 3 its first
-    week so the guard's 1.15 step holds; marked `extra`), and a planned easy run on a `parkruns` date becomes type
+    week so the guard's 1.15 step holds; skipped on a day already in `run_days`; marked `extra`), and a planned easy run on a `parkruns` date becomes type
     `parkrun` (`sessions.parkrun_steps`: 1.5 km warm-up, 5 km at `interval`, cool-down filling the day, ≥ 7.5 km;
     `added_km` is what it adds). A parkrun has steps but is never "the quality session": the recovery trim's rep,
     Strength A's `wed_bad` and the trims' rep cuts skip it (`scale_session` only shrinks its cool-down). Each week gains `strength_block` (count of cutbacks
@@ -65,7 +65,8 @@ are persisted. Keep it that way: changing `settings.json` or the generator shoul
     untouched, only once the week before is known. Never bites on the plan as written (tested).
 - `app/sessions.py` — the Wednesday menu.
   - Sessions are lists of steps and `{"repeat": n, "steps": [...]}` blocks, with `pace` as a
-    `settings.paces` key, a number in s/km, or `None` (an open target).
+    `settings.paces` key, a `DERIVED` name (`mp_rep` = MP − 3, `mp_float` = MP / 0.95, for the specific
+    session, so a past session follows the paces of its day), a number in s/km, or `None` (an open target).
   - `quality_session()` picks the session by block and position, and `_fit()` trims it to the work
     caps (12% of the week at `tempo`, 18% at `subthreshold`/MP) and to the day's room.
   - `scale_session()` applies the check-in trim by reps (rounded, never below 2), or by a shorter rep
@@ -97,6 +98,7 @@ are persisted. Keep it that way: changing `settings.json` or the generator shoul
   into the past). Items carry `movable` and `movable_back`; `/move` takes `by`.
 - `app/view.py` — builds every page's view; a functional core with one read at the edge.
   - `load_facts()` is the only storage read: every table, `settings.json` and the equipment, as a frozen `Facts`.
+    Run details are loaded for each day's longest run, and for every run on a day with a result or a parkrun date.
   - `build_view(facts, today)` is pure (it deep-copies the settings; tested without a database in
     `tests/test_view_pure.py`). Its pipeline: `apply_goal()` (the latest `goals` row overrides `goal_time` and
     marathon pace, never within `MP_GAP` of threshold; the settings goal again restores exact settings paces) →
@@ -192,6 +194,7 @@ are persisted. Keep it that way: changing `settings.json` or the generator shoul
   low 7-day average; the next judged run (HR at easy pace, drift) confirms it (advice) or not (note); firm after
   3 more nights or 2 more runs; clears on 2 nights in band. `offer` says which button (`trim`, then `easy`) the
   page may show; only a stored choice changes the plan. Resting HR and sleep are support, never a start.
+  `view.recovery_runs()` reads the run `review_run()` picks, so a race logged as a result is never an easy run.
 - `app/review.py` — pure post-run review, recomputed per request like the plan: per-km pace and HR from
   splits, heart-rate drift (second half against first, first km excluded), easy runs quicker than MP + 20 s
   flagged, the long run's MP finish checked from its last splits, and structured sessions checked rep by

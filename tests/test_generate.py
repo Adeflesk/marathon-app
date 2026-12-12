@@ -180,3 +180,8 @@ def test_parkrun_week_keeps_its_wednesday(settings):
 def test_parkrun_date_off_a_run_day_is_ignored(settings):
     weeks = generate({**settings, "parkruns": ["2027-01-07"]}, TODAY)  # a Thursday
     assert not any(x["type"] == "parkrun" for w in weeks for x in w["workouts"])
+
+
+def test_an_extra_run_on_a_run_day_is_skipped(settings):
+    weeks = generate({**settings, "extra_runs": [{"day": "sat", "km": 5, "from_week": 12}]}, TODAY)
+    assert all(sum(x["date"].weekday() == 5 for x in w["workouts"]) <= 1 for w in weeks)

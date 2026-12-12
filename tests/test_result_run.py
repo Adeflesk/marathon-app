@@ -88,3 +88,31 @@ def test_page_offers_the_parkrun_time(monkeypatch):
         with db.conn() as c:
             for tbl in ("activities", "run_details"):
                 c.execute(f"DELETE FROM {tbl}")
+
+
+def test_recovery_reads_the_reviewed_run_not_the_result():
+    f = facts(actual={"2026-12-05": day((1, 5.0, 1626), (2, 4.5, 1918))}, details={1: splits(5, 325), 2: splits(4, 426)},
+              results=RESULT)
+    s, weeks = view.build_view(f, date(2026, 12, 8))
+    run = next(r for r in view.recovery_runs(weeks, f, s) if r["date"] == date(2026, 12, 5))
+    assert {round(sp["pace"]) for sp in run["splits"]} == {426}
+
+
+def test_details_are_loaded_only_for_runs_that_can_be_reviewed():
+    db.init()
+    with db.conn() as c:
+        for tbl in ("activities", "run_details", "results"):
+            c.execute(f"DELETE FROM {tbl}")
+        rows = [(1, "2026-12-01", 6.0), (2, "2026-12-01", 3.0),  # a plain two-run day: only the longest
+                (3, "2026-12-05", 5.0), (4, "2026-12-05", 4.5),  # a result day: both
+                (5, "2027-01-02", 6.0), (6, "2027-01-02", 5.0)]  # a parkrun date: both
+        for rid, d, km in rows:
+            c.execute("INSERT INTO activities VALUES (?, ?, ?, ?, 140)", (rid, d, km, int(km * 400)))
+            c.execute("INSERT INTO run_details VALUES (?, ?, '[]')", (rid, json.dumps(splits(int(km), 400)["splits"])))
+    db.save_result("2026-12-05", 5.0, 1610)
+    try:
+        assert set(view.load_facts().details) == {1, 3, 4, 5, 6}
+    finally:
+        with db.conn() as c:
+            for tbl in ("activities", "run_details", "results"):
+                c.execute(f"DELETE FROM {tbl}")

@@ -251,3 +251,19 @@ def test_parkrun_review_reads_the_5_km_lap_of_a_whole_morning(settings):
     r = review.review(parkrun_day(settings), {"km": 8.5, "seconds": s}, {"splits": sp, "laps": laps},
                       settings["paces"])
     assert r["five_k"] == 1600
+
+
+def test_specific_session_is_judged_at_the_marathon_pace_it_is_given(settings):
+    # a Peak session reviewed with a marathon pace 20 s slower than the one it was generated with (a later goal
+    # change): its MP reps are judged at the new MP - 3, not at numbers fixed when the plan was generated
+    wo = next(x for w in generate(settings, TODAY) for x in w["workouts"] if x["type"] == "specific")
+    paces = {**settings["paces"], "marathon": settings["paces"]["marathon"] + 20}
+    mp = paces["marathon"] - 3
+    work = [st for st in wo["steps"] if st["intensity"] == "active"]
+    laps, d, s = [], 0.0, 0.0
+    for st in work:
+        pace = mp if st["label"] == "MP" else paces["marathon"] / 0.95
+        d, s = d + st["km"], s + st["km"] * pace
+        laps.append({"endDistance": d, "endDuration": s, "lapType": "work"})
+    r = review.review(wo, {"km": d, "seconds": s}, {"splits": [], "laps": laps}, paces)
+    assert [x["verdict"] for x in r["reps"]] == ["on"] * len(work)

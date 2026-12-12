@@ -28,9 +28,16 @@ TYPE_PACE = {"strides": "easy", "fartlek": "interval", "threshold": "tempo", "st
              "specific": "marathon", "mp": "marathon"}
 
 
+# Paces worked out from another, kept as names so a step follows the paces it is judged at (a past session keeps
+# the marathon pace of its day; see view.paces_on).
+DERIVED = {"mp_rep": lambda p: p["marathon"] - 3, "mp_float": lambda p: p["marathon"] / 0.95}
+
+
 def pace_s(pace, paces: dict) -> float:
     if pace is None:
         return paces["easy"]
+    if pace in DERIVED:
+        return DERIVED[pace](paces)
     return paces[pace] if isinstance(pace, str) else pace
 
 
@@ -75,8 +82,8 @@ def _main(kind: str, reps: int, length, rec, paces: dict) -> list:
         return [{"repeat": reps, "steps": [_st("Rep", length, "tempo", "active", note="Comfortably hard, even."),
                                            _st("Jog", rec, None, "recovery", "seconds")]}]
     if kind == "specific":
-        rep = _st("MP", length, paces["marathon"] - 3, "active", note="Goal pace, smooth.")
-        return [rep, _st("Float", rec, paces["marathon"] / 0.95, "active", note="Steady, not a jog."), dict(rep)]
+        rep = _st("MP", length, "mp_rep", "active", note="Goal pace, smooth.")
+        return [rep, _st("Float", rec, "mp_float", "active", note="Steady, not a jog."), dict(rep)]
     pace = "subthreshold" if kind == "strength" else "marathon"
     note = "Just quicker than goal pace." if kind == "strength" else "At goal pace."
     rec_step = _st("Jog", rec, None, "recovery", "seconds" if kind == "mp" and rec >= 60 else "km")

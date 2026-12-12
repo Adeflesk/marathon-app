@@ -167,7 +167,7 @@ def generate(s: dict, today: date) -> list[dict]:
             day = monday + timedelta(days=DAYS.index(x["day"]))
             first = x.get("from_week", 1)
             km = _extra_km(v["phase"], x["km"], i + 1 == first)
-            if i + 1 >= first and km > 0 and day < race:
+            if i + 1 >= first and km > 0 and day < race and x["day"] not in run_days:  # never two runs a day
                 wk = _w(day, "easy", km, "easy", EASY_NOTE)
                 wk["extra"] = True
                 workouts.append(wk)
